@@ -288,6 +288,11 @@ rules:
   - AND,((DST-PORT,443),(NETWORK,UDP),(RULE-SET,SocialMedia)),社交平台
   - AND,((DST-PORT,443),(NETWORK,UDP),(RULE-SET,SocialMediaIP)),社交平台
 
+  - AND,((NETWORK,UDP),(DST-PORT,443),(PROCESS-NAME,com.google.android.apps.bard)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(PROCESS-NAME,com.google.android.googlequicksearchbox)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,Gemini)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-KEYWORD,gemini.google)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-KEYWORD,bard.google)),REJECT
   - PROCESS-NAME,com.google.android.apps.bard,Gemini专用
   - PROCESS-NAME,com.google.android.googlequicksearchbox,Gemini专用
   - RULE-SET,Gemini,Gemini专用
