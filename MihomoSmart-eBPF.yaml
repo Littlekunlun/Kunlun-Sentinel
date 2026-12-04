@@ -51,7 +51,7 @@ listeners:
     local:
       data-plane: cgroup
       dns-mode: hijack
-      ipv6: false
+      ipv6: true
       bypass-private-address: true
       include-android-user: [0, 10, 11, 999]
       state-capacity: 32768
@@ -60,7 +60,7 @@ listeners:
       data-plane: packet_rewrite
       dns-mode: hijack
       interface: [wlan2]
-      ipv6: false
+      ipv6: true
       bypass-private-address: true
       state-capacity: 32768
 
