@@ -201,7 +201,7 @@ proxy-groups:
 
   - {name: 订阅拉取, type: select, proxies: [直接连接, 默认代理, 一键智能], icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Download.png}
 
-  - {name: ION超级节点招牌美国组, type: smart, empty-fallback: REJECT, interval: 3600, url: 'https://www.google.com/generate_204', penalize-unstable: true, uselightgbm: true, collectdata: false, sample-rate: 1, use: [团子机场], filter: *FilterUSION, icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/AiDeer.png}
+  - {name: ION超级节点招牌美国组, type: smart, empty-fallback: REJECT, interval: 3600, url: 'https://www.google.com/generate_204', penalize-unstable: true, prefer-asn: true, uselightgbm: true, collectdata: false, sample-rate: 1, use: [团子机场], filter: *FilterUSION, icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/AiDeer.png}
 
   - {name: 手动选择, type: select, include-all: true, empty-fallback: REJECT, filter: *FilterAL, icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Server.png}
 
