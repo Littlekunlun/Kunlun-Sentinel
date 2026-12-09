@@ -1,22 +1,23 @@
 # ==============================================================================
-# Kunlun-Sentinel-PC-v2.0.0.yaml
-# 日期：2026-12-08
-# 基准版本：Kunlun-Sentinel/tuanzi-pc.yaml (de81c99)
+# Kunlun-Sentinel-PC.yaml (PC v2.0.1)
+# 日期：2026-12-09
+# 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-PC.yaml（后续电脑版迭代直接覆盖本文件）
+# 历史基线保留：Kunlun-Sentinel/tuanzi-pc.yaml (de81c99)
 # 适配环境：Windows 11 25H2 + 裸核脚本 start.bat + Sub-Store (25501)
 # 适配核心：liuran001/mihomo (mihomo-windows-amd64-v3.exe, alpha-smart-574c6db-ebpf)
 # 核心变更摘要：
-#   1. Windows 长连接保活优化：keep-alive-idle: 30 / keep-alive-interval: 15（防 AI 静默思考期 NAT 回收）；
-#   2. TUN 稳态优化：mtu 9000 -> 1500（减少长 SSE 流在抖动线路与安全软件下的分片/TLS 异常风险）；
-#   3. Smart 与方案 B 统一出口：全部 prefer-asn: false、新增 tolerance: 50、保留 prefer-udp: true，
-#      清理无效 penalize-unstable 与被忽略的 interval: 3600；Gemini专用 / 谷歌服务 / AI专用 / 人工智能
-#      均外层 select 默认指向 ION超级节点招牌美国组 并展开 FilterUSION 单节点方便一键切点；
-#   4. DNS 与 Fake-IP 优化：显式解绑 8.8.8.8/32 与 1.1.1.1/32 -> 默认代理；从 fake-ip-filter 移除
-#      google.com / googleapis.com / gstatic.com 恢复 Fake-IP 零额外 DoH 延迟；同步三分离新增 MyDirect，
-#      从 DNS 移除纯进程集 AppBlacklist 消除启动警告；
-#   5. 规则修复：补齐 AND(SocialMediaIP/TelegramIP) 子规则 no-resolve 消除 UDP 443 同步 DNS 风暴；
-#      新增 gh-proxy.org -> 订阅拉取；补全 15 条 Gemini 精准域名、claude.com 与 android.apis.google.com；
-#      Telegram.exe 提至 IP 规则之前；清理 sniffer.skip-domain 内 Google 域名；修复 FilterEU/FilterOT。
-# 注意：上传至公开 GitHub 仓库前，请自行确认 secret 与本地 Sub-Store 路径是否需要脱敏！
+#   [PC v2.0.1 电脑 3 轮日志精修，对齐手机 v2.0.1]
+#   1. 在 Gemini 精准域名前补齐 googleapis.com / clients6.google.com / clients.google.com / gstatic.com
+#      四条域名级 UDP 443 REJECT 规则，封堵浏览器访问 Gemini 网页版时 QUIC 穿透至 Gemini专用 的漏网；
+#   2. Gemini 精准域名增补 signaler-pa.googleapis.com（共 16 条，与手机端完全对齐）。
+#   [PC v2.0.0 源码核验重构]
+#   1. Windows 长连接保活优化：keep-alive-idle: 30 / keep-alive-interval: 15；TUN mtu 9000 -> 1500；
+#   2. Smart 与方案 B 统一出口：全部 prefer-asn: false、新增 tolerance: 50、保留 prefer-udp: true，
+#      Gemini专用 / 谷歌服务 / AI专用 / 人工智能 默认指向 ION超级节点招牌美国组 并展开 FilterUSION；
+#   3. DNS 与 Fake-IP：解绑 8.8.8.8/32 与 1.1.1.1/32 -> 默认代理；移除 Google 3 条 real-ip；
+#      同步三分离新增 MyDirect，从 DNS 移除 AppBlacklist；
+#   4. 规则修复：补齐 AND(SocialMediaIP/TelegramIP) 子规则 no-resolve；gh-proxy.org -> 订阅拉取；
+#      16 条 Gemini 精准域名与 claude.com/android.apis.google.com 前置；清理 skip-domain 与 FilterEU/OT。
 # ==============================================================================
 
 BaseProvider: &BaseProvider {type: http, interval: 3600, proxy: DIRECT, health-check: {enable: true, url: 'https://www.google.com/generate_204', interval: 300}, filter: '^(?!.*(群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|USE|USED|TOTAL|EXPIRE|EMAIL|Panel|Channel|Author))'}
@@ -225,6 +226,10 @@ rules:
   - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,Gemini)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-KEYWORD,gemini.google)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-KEYWORD,bard.google)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,googleapis.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,clients6.google.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,clients.google.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,gstatic.com)),REJECT
   - DOMAIN,android.apis.google.com,谷歌服务
   - DOMAIN-SUFFIX,geminiweb-pa.clients6.google.com,Gemini专用
   - DOMAIN-SUFFIX,geminiweb-pa.clients.google.com,Gemini专用
@@ -238,6 +243,7 @@ rules:
   - DOMAIN-SUFFIX,gemini.gstatic.com,Gemini专用
   - DOMAIN-SUFFIX,generativelanguage.googleapis.com,Gemini专用
   - DOMAIN-SUFFIX,signaler-pa.clients6.google.com,Gemini专用
+  - DOMAIN-SUFFIX,signaler-pa.googleapis.com,Gemini专用
   - DOMAIN-SUFFIX,subscriptionsfirstparty-pa.googleapis.com,Gemini专用
   - DOMAIN-SUFFIX,assistant-s3-pa.googleapis.com,Gemini专用
   - DOMAIN-SUFFIX,waa-pa.clients6.google.com,Gemini专用
