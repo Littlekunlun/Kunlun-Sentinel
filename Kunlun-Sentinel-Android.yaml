@@ -1,11 +1,21 @@
 # ==============================================================================
-# Kunlun-Sentinel-Android.yaml (v2.0.1)
-# 日期：2026-12-08
+# Kunlun-Sentinel-Android.yaml (v2.0.2)
+# 日期：2026-12-10
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-Android.yaml（后续迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/MihomoSmart-eBPF.yaml (de81c99)
 # 适配环境：红米 K90 Pro Max（Android 16 Root + BoxProxy App 纯核心 eBPF 模式）
 # 适配核心：liuran001/mihomo (alpha-smart-574c6db-ebpf)
 # 核心变更摘要：
+#   [v2.0.2 33h 实测日志优化 + 纯 IP DoH 防泄漏 + Gemini 双上游加固]
+#   1. DNS 全量切换纯 IP DoH（国外 8.8.8.8 / 1.1.1.1，国内 223.5.5.5 / 1.12.12.12，移除 doh.360.cn），
+#      经源码 dns_dialer.go:60-72 核验：跳过 default-nameserver 国内引导解析，根除引导查询泄漏与投毒风险；
+#      顶部增补 223.5.5.5/32、1.12.12.12/32 DIRECT 与 8.8.8.8/32、1.1.1.1/32 默认代理 O(1) 直达规则；
+#   2. 顶部增补 DST-PORT,853,REJECT（位于 FCM 与 VoLTE 之后），封堵 DoT/DoQ 绕过 eBPF 53 端口劫持导致的 DNS 泄漏；
+#   3. Gemini 双上游自动同步防滞后：新增 MetaCubeX/meta-rules-dat 官方 google-gemini.mrs（GeminiMeta）+
+#      现有 Gemini_OCD_Domain.mrs 接入 gh-proxy.org 加速；精选补齐 3 条安全 AI Studio 域名
+#      （alkalimakersuite-pa.clients6.google.com / ai.google.dev / makersuite.google.com，拒收泛化通配）及对应 QUIC 拦截；
+#   4. 规则集与体验优化：github 由易超时的 rule.kelee.one/GitHub.yaml 迁移至 666OS/GitHub.mrs（移除无用 ClassicalYaml 锚点）；
+#      油管增补 ReVanced 伴生域名 returnyoutubedislikeapi.com 与 sponsor.ajay.app 归入 油管视频。
 #   [v2.0.1 手机实测日志精修]
 #   1. 将顶部广电 VoLTE 规则 UID,1001,DIRECT 升级为 AND,((IN-TYPE,EBPF/TPROXY/TUN),(UID,1001)),DIRECT，
 #      利用 AND 短路跳过 Mihomo 自身 INNER 流量（DoH/规则拉取），根除 [UID] could not get uid 告警刷屏；
@@ -160,34 +170,33 @@ dns:
     - https://1.12.12.12/dns-query
 
   nameserver-policy:
-    "rule-set:MyDirect": [https://dns.alidns.com/dns-query, https://doh.pub/dns-query]
+    "rule-set:MyDirect": [https://223.5.5.5/dns-query, https://1.12.12.12/dns-query]
     "rule-set:Advertising": rcode://name_error
     "rule-set:MyReject": rcode://name_error
     "+.miwifi.com": 192.168.31.1
-    "www.gstatic.com": [https://dns.google/dns-query, https://cloudflare-dns.com/dns-query]
-    "+.gradio.live": [https://dns.google/dns-query, https://cloudflare-dns.com/dns-query]
-    "+.ngrok-free.app": [https://dns.google/dns-query, https://cloudflare-dns.com/dns-query]
-    "+.recaptcha.net": [https://dns.google/dns-query, https://cloudflare-dns.com/dns-query]
-    "+.whoami.akamai.net": [https://dns.google/dns-query, https://cloudflare-dns.com/dns-query]
-    "rule-set:China": [https://dns.alidns.com/dns-query, https://doh.pub/dns-query]
-    "rule-set:Direct": [https://dns.alidns.com/dns-query, https://doh.pub/dns-query]
+    "www.gstatic.com": [https://8.8.8.8/dns-query, https://1.1.1.1/dns-query]
+    "+.gradio.live": [https://8.8.8.8/dns-query, https://1.1.1.1/dns-query]
+    "+.ngrok-free.app": [https://8.8.8.8/dns-query, https://1.1.1.1/dns-query]
+    "+.recaptcha.net": [https://8.8.8.8/dns-query, https://1.1.1.1/dns-query]
+    "+.whoami.akamai.net": [https://8.8.8.8/dns-query, https://1.1.1.1/dns-query]
+    "rule-set:China": [https://223.5.5.5/dns-query, https://1.12.12.12/dns-query]
+    "rule-set:Direct": [https://223.5.5.5/dns-query, https://1.12.12.12/dns-query]
 
   fake-ip-range: 198.18.0.1/16
   enhanced-mode: fake-ip
   respect-rules: true
 
   nameserver:
-    - https://dns.google/dns-query
-    - https://cloudflare-dns.com/dns-query
+    - https://8.8.8.8/dns-query
+    - https://1.1.1.1/dns-query
 
   proxy-server-nameserver:
     - https://223.5.5.5/dns-query
     - https://1.12.12.12/dns-query
 
   direct-nameserver:
-    - https://dns.alidns.com/dns-query
-    - https://doh.pub/dns-query
-    - https://doh.360.cn/dns-query
+    - https://223.5.5.5/dns-query
+    - https://1.12.12.12/dns-query
 
   fake-ip-filter-mode: rule
   fake-ip-filter:
@@ -290,8 +299,13 @@ rules:
 
   - DOMAIN-SUFFIX,duboji.vip,订阅拉取
   - DOMAIN-SUFFIX,gh-proxy.org,订阅拉取
+  - IP-CIDR,223.5.5.5/32,DIRECT,no-resolve
+  - IP-CIDR,1.12.12.12/32,DIRECT,no-resolve
+  - IP-CIDR,8.8.8.8/32,默认代理,no-resolve
+  - IP-CIDR,1.1.1.1/32,默认代理,no-resolve
   - DOMAIN,dns.google,默认代理
   - DOMAIN,cloudflare-dns.com,默认代理
+  - DST-PORT,853,REJECT
 
   - AND,((DST-PORT,3478),(NETWORK,UDP),(PROCESS-NAME,com.openai.chatgpt)),人工智能
   - DST-PORT,3478,REJECT
@@ -310,16 +324,20 @@ rules:
   - AND,((NETWORK,UDP),(DST-PORT,443),(PROCESS-NAME,com.google.android.apps.bard)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(PROCESS-NAME,com.google.android.googlequicksearchbox)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,Gemini)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,GeminiMeta)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-KEYWORD,gemini.google)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-KEYWORD,bard.google)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,googleapis.com)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,clients6.google.com)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,clients.google.com)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,gstatic.com)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,ai.google.dev)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,makersuite.google.com)),REJECT
   - DOMAIN,android.apis.google.com,谷歌服务
   - DOMAIN-SUFFIX,geminiweb-pa.clients6.google.com,Gemini专用
   - DOMAIN-SUFFIX,geminiweb-pa.clients.google.com,Gemini专用
   - DOMAIN-SUFFIX,alkalicore-pa.clients6.google.com,Gemini专用
+  - DOMAIN-SUFFIX,alkalimakersuite-pa.clients6.google.com,Gemini专用
   - DOMAIN-SUFFIX,appsgenaiserver-pa.clients6.google.com,Gemini专用
   - DOMAIN-SUFFIX,appsgenaiserver-pa.clients.google.com,Gemini专用
   - DOMAIN-SUFFIX,appsgenaiserver-pa.googleapis.com,Gemini专用
@@ -333,9 +351,12 @@ rules:
   - DOMAIN-SUFFIX,subscriptionsfirstparty-pa.googleapis.com,Gemini专用
   - DOMAIN-SUFFIX,assistant-s3-pa.googleapis.com,Gemini专用
   - DOMAIN-SUFFIX,waa-pa.clients6.google.com,Gemini专用
+  - DOMAIN-SUFFIX,ai.google.dev,Gemini专用
+  - DOMAIN-SUFFIX,makersuite.google.com,Gemini专用
   - PROCESS-NAME,com.google.android.apps.bard,Gemini专用
   - PROCESS-NAME,com.google.android.googlequicksearchbox,Gemini专用
   - RULE-SET,Gemini,Gemini专用
+  - RULE-SET,GeminiMeta,Gemini专用
   - DOMAIN-KEYWORD,gemini.google,Gemini专用
   - DOMAIN-KEYWORD,bard.google,Gemini专用
 
@@ -394,6 +415,8 @@ rules:
   - RULE-SET,Crypto,货币平台
   - RULE-SET,Emby,Emby服
   - RULE-SET,Netflix,奈飞视频
+  - DOMAIN-SUFFIX,returnyoutubedislikeapi.com,油管视频
+  - DOMAIN-SUFFIX,sponsor.ajay.app,油管视频
   - RULE-SET,YouTube,油管视频
   - RULE-SET,Streaming,国际媒体
   - RULE-SET,Apple,苹果服务
@@ -428,7 +451,6 @@ rules:
 BehaviorDN: &BehaviorDN {type: http, behavior: domain, format: mrs, interval: 86400}
 BehaviorIP: &BehaviorIP {type: http, behavior: ipcidr, format: mrs, interval: 86400}
 ClassicalText: &ClassicalText {type: http, interval: 86400, behavior: classical, format: text}
-ClassicalYaml: &ClassicalYaml {type: http, behavior: classical, interval: 3600, format: yaml, proxy: 订阅拉取}
 
 rule-providers:
   AppBlacklist:   {<<: *ClassicalText, url: https://v6.gh-proxy.org/https://github.com/Littlekunlun/Mihomo-Public-Rules/raw/refs/heads/main/app-blacklist.list}
@@ -438,7 +460,8 @@ rule-providers:
   Private:        {<<: *BehaviorDN, url: https://gh-proxy.org/https://github.com/666OS/rules/raw/release/mihomo/domain/Private.mrs}
   Download:       {<<: *BehaviorDN, url: https://gh-proxy.org/https://github.com/666OS/rules/raw/release/mihomo/domain/Download.mrs}
   Speedtest:      {<<: *BehaviorDN, url: https://gh-proxy.org/https://github.com/666OS/rules/raw/release/mihomo/domain/Speedtest.mrs}
-  Gemini:         {<<: *BehaviorDN, url: https://raw.githubusercontent.com/peiyingyao/Rule-for-OCD/refs/heads/master/rule/Clash/Gemini/Gemini_OCD_Domain.mrs}
+  Gemini:         {<<: *BehaviorDN, url: https://gh-proxy.org/https://raw.githubusercontent.com/peiyingyao/Rule-for-OCD/refs/heads/master/rule/Clash/Gemini/Gemini_OCD_Domain.mrs}
+  GeminiMeta:     {<<: *BehaviorDN, url: https://gh-proxy.org/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google-gemini.mrs}
   AI:             {<<: *BehaviorDN, url: https://github.com/DustinWin/ruleset_geodata/releases/download/mihomo-ruleset/ai.mrs}
   Telegram:       {<<: *BehaviorDN, url: https://gh-proxy.org/https://github.com/666OS/rules/raw/release/mihomo/domain/Telegram.mrs}
   Twitter:        {<<: *BehaviorDN, url: https://gh-proxy.org/https://github.com/666OS/rules/raw/release/mihomo/domain/Twitter.mrs}
@@ -476,7 +499,7 @@ rule-providers:
   MetaCN:         {<<: *BehaviorIP, url: https://v6.gh-proxy.org/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/refs/heads/meta/geo/geoip/cn.mrs}
 
   ukwifi:          {<<: *ClassicalText, url: https://gh-proxy.org/https://raw.githubusercontent.com/HenryChiao/the_clash_ruleset/main/The_Location_rule-set/Wi-Fi_Calling_rule-set/wificalling-uk.list}
-  github:          {<<: *ClassicalYaml, url: https://rule.kelee.one/Clash/GitHub.yaml}
+  github:          {<<: *BehaviorDN, url: https://gh-proxy.org/https://github.com/666OS/rules/raw/release/mihomo/domain/GitHub.mrs}
   MyDirect:        {<<: *ClassicalText, url: https://gh-proxy.org/https://github.com/Littlekunlun/Mihomo-Public-Rules/raw/refs/heads/main/my-direct.list}
   MyReject:        {<<: *ClassicalText, url: https://gh-proxy.org/https://github.com/Littlekunlun/Mihomo-Public-Rules/raw/refs/heads/main/my-reject.list}
   fakeip-filter:   {<<: *BehaviorDN, url: "https://github.com/DustinWin/ruleset_geodata/releases/download/mihomo-ruleset/fakeip-filter.mrs"}
