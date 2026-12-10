@@ -1,11 +1,15 @@
 # ==============================================================================
-# Kunlun-Sentinel-PC.yaml (PC v2.0.3)
-# 日期：2026-12-10
+# Kunlun-Sentinel-PC.yaml (PC v2.0.4)
+# 日期：2026-12-11
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-PC.yaml（后续电脑版迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/tuanzi-pc.yaml (de81c99)
 # 适配环境：Windows 11 25H2 + 裸核脚本 start.bat + Sub-Store (25501)
 # 适配核心：liuran001/mihomo (mihomo-windows-amd64-v3.exe, alpha-smart-574c6db-ebpf)
 # 核心变更摘要：
+#   [PC v2.0.4 Smart 积极调度与后台保鲜优化，对齐手机 v2.0.4]
+#   1. BaseProvider.health-check 升级为 interval: 120、timeout: 2000、lazy: false（原 300s / 默认 5000ms / lazy: true），
+#      电脑端全天候每 2 分钟后台保鲜测速并将超过 2s 无响应的半死晚高峰节点提前标死踢出；
+#   2. BaseSmart 新增 max-failed-times: 2（默认 5 -> 2），拨号失败 2 次立刻拉黑坏节点并触发紧急健康检查。
 #   [PC v2.0.3 全量源码/URL 复核精修，对齐手机 v2.0.3]
 #   1. 移除 BaseSmart 中的 prefer-udp: true（双端统一移除）；
 #   2. 将过早匹配的宽泛规则 DOMAIN-SUFFIX,gstatic.com/google.com 收紧为精确 DOMAIN,www.gstatic.com,谷歌服务，
@@ -36,9 +40,9 @@
 #      16 条 Gemini 精准域名与 claude.com/android.apis.google.com 前置；清理 skip-domain 与 FilterEU/OT。
 # ==============================================================================
 
-BaseProvider: &BaseProvider {type: http, interval: 3600, proxy: DIRECT, health-check: {enable: true, url: 'https://www.google.com/generate_204', interval: 300}, filter: '^(?!.*(群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|USE|USED|TOTAL|EXPIRE|EMAIL|Panel|Channel|Author))'}
+BaseProvider: &BaseProvider {type: http, interval: 3600, proxy: DIRECT, health-check: {enable: true, url: 'https://www.google.com/generate_204', interval: 120, timeout: 2000, lazy: false}, filter: '^(?!.*(群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|USE|USED|TOTAL|EXPIRE|EMAIL|Panel|Channel|Author))'}
 BaseFB: &BaseFB {type: fallback, interval: 200, lazy: true, url: 'https://www.google.com/generate_204'}
-BaseSmart: &BaseSmart {type: smart, url: 'https://www.google.com/generate_204', uselightgbm: true, collectdata: false, sample-rate: 1, prefer-asn: false, tolerance: 50, empty-fallback: REJECT}
+BaseSmart: &BaseSmart {type: smart, url: 'https://www.google.com/generate_204', uselightgbm: true, collectdata: false, sample-rate: 1, prefer-asn: false, tolerance: 50, max-failed-times: 2, empty-fallback: REJECT}
 
 FilterHK: &FilterHK '^(?=.*(?i)(港|🇭🇰|HK|Hong|HKG))(?!.*(排除1|排除2|5x)).*$'
 FilterSG: &FilterSG '^(?=.*(?i)(坡|🇸🇬|SG|Sing|SIN|XSP))(?!.*(排除1|排除2|5x)).*$'
