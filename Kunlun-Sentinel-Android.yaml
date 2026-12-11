@@ -1,11 +1,15 @@
 # ==============================================================================
-# Kunlun-Sentinel-Android.yaml (v2.0.5)
+# Kunlun-Sentinel-Android.yaml (v2.0.6)
 # 日期：2026-12-11
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-Android.yaml（后续迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/MihomoSmart-eBPF.yaml (de81c99)
 # 适配环境：红米 K90 Pro Max（Android 16 Root + BoxProxy App 纯核心 eBPF 模式）
 # 适配核心：liuran001/mihomo (alpha-smart-574c6db-ebpf)
 # 核心变更摘要：
+#   [v2.0.6 关闭手机热点设备走代理]
+#   1. ebpf-in 由 mode: hybrid 改为 mode: local 并注释 shared（wlan2）热点接管块，
+#      连接手机热点的设备恢复直连不走代理（源码 sing_ebpf/config.go:327,354-363 要求二者联动切换），
+#      同时消除非热点状态下的 wlan2 缺失启动告警；恢复时改回 hybrid 并取消 shared 注释即可。
 #   [v2.0.5 健康检查宽容度微调与油管 QUIC 放行]
 #   1. BaseProvider.health-check.timeout 由 2000 调整为 3000（ms），兼顾 unified-delay 两轮 HEAD 总耗时与远距离节点防误杀；
 #   2. 在 Gemini/googleapis.com QUIC 阻断之前新增 AND,((DST-PORT,443),(NETWORK,UDP),(RULE-SET,YouTube)),油管视频，
@@ -87,7 +91,8 @@ listeners:
 
   - name: ebpf-in
     type: ebpf
-    mode: hybrid
+    mode: local
+    # mode: hybrid  # 恢复手机热点设备走代理时：改回 hybrid 并取消下方 shared 块注释
     network: [tcp, udp]
     udp-timeout: 300
     tc-priority: 1
@@ -103,12 +108,12 @@ listeners:
       bypass-private-address: true
       include-android-user: [0, 10, 11, 999]
 
-    shared:
-      data-plane: packet_rewrite
-      dns-mode: hijack
-      interface: [wlan2]
-      ipv6: true
-      bypass-private-address: true
+    # shared:
+    #   data-plane: packet_rewrite
+    #   dns-mode: hijack
+    #   interface: [wlan2]
+    #   ipv6: true
+    #   bypass-private-address: true
 
 global-ua: "clash.meta"
 mode: rule
