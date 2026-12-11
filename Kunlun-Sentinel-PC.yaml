@@ -1,11 +1,14 @@
 # ==============================================================================
-# Kunlun-Sentinel-PC.yaml (PC v2.0.5)
+# Kunlun-Sentinel-PC.yaml (PC v2.0.6)
 # 日期：2026-12-11
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-PC.yaml（后续电脑版迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/tuanzi-pc.yaml (de81c99)
 # 适配环境：Windows 11 25H2 + 裸核脚本 start.bat + Sub-Store (25501)
 # 适配核心：liuran001/mihomo (mihomo-windows-amd64-v3.exe, alpha-smart-574c6db-ebpf)
 # 核心变更摘要：
+#   [PC v2.0.6 撤回油管 QUIC 放行（双端同步，实测负优化还原）]
+#   1. 移除 PC v2.0.5 新增的 AND,((DST-PORT,443),(NETWORK,UDP),(RULE-SET,YouTube)),油管视频，
+#      对齐手机 v2.0.7，彻底消除 A-超级节点-* UDP 黑洞与油管 TCP/UDP 出口分裂。
 #   [PC v2.0.5 健康检查宽容度微调与油管 QUIC 放行，对齐手机 v2.0.5]
 #   1. BaseProvider.health-check.timeout 由 2000 调整为 3000（ms），兼顾 unified-delay 两轮 HEAD 总耗时与远距离节点防误杀；
 #   2. 在 Gemini/googleapis.com QUIC 阻断之前新增 AND,((DST-PORT,443),(NETWORK,UDP),(RULE-SET,YouTube)),油管视频，
@@ -252,7 +255,6 @@ rules:
   - DST-PORT,5349,REJECT
   - AND,((DST-PORT,443),(NETWORK,UDP),(RULE-SET,SocialMedia)),社交平台
   - AND,((DST-PORT,443),(NETWORK,UDP),(RULE-SET,SocialMediaIP,no-resolve)),社交平台
-  - AND,((DST-PORT,443),(NETWORK,UDP),(RULE-SET,YouTube)),油管视频
   - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,Gemini)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,GeminiMeta)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-KEYWORD,gemini.google)),REJECT

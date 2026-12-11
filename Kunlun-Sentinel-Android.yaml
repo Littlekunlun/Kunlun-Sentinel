@@ -1,11 +1,14 @@
 # ==============================================================================
-# Kunlun-Sentinel-Android.yaml (v2.0.6)
+# Kunlun-Sentinel-Android.yaml (v2.0.7)
 # 日期：2026-12-11
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-Android.yaml（后续迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/MihomoSmart-eBPF.yaml (de81c99)
 # 适配环境：红米 K90 Pro Max（Android 16 Root + BoxProxy App 纯核心 eBPF 模式）
 # 适配核心：liuran001/mihomo (alpha-smart-574c6db-ebpf)
 # 核心变更摘要：
+#   [v2.0.7 撤回油管 QUIC 放行（实测负优化还原）]
+#   1. 移除 v2.0.5 新增的 AND,((DST-PORT,443),(NETWORK,UDP),(RULE-SET,YouTube)),油管视频，
+#      因 3.4h 实测日志证实团子 A-超级节点-* UDP 443 极度不稳导致 Smart 轮踩 11 个节点且引发油管 TCP/UDP 出口分裂。
 #   [v2.0.6 关闭手机热点设备走代理]
 #   1. ebpf-in 由 mode: hybrid 改为 mode: local 并注释 shared（wlan2）热点接管块，
 #      连接手机热点的设备恢复直连不走代理（源码 sing_ebpf/config.go:327,354-363 要求二者联动切换），
@@ -329,7 +332,6 @@ rules:
   - RULE-SET,MyReject,REJECT
   - AND,((DST-PORT,443),(NETWORK,UDP),(RULE-SET,SocialMedia)),社交平台
   - AND,((DST-PORT,443),(NETWORK,UDP),(RULE-SET,SocialMediaIP,no-resolve)),社交平台
-  - AND,((DST-PORT,443),(NETWORK,UDP),(RULE-SET,YouTube)),油管视频
 
   - AND,((NETWORK,UDP),(DST-PORT,443),(PROCESS-NAME,com.google.android.apps.bard)),REJECT
   - AND,((NETWORK,UDP),(DST-PORT,443),(PROCESS-NAME,com.google.android.googlequicksearchbox)),REJECT
