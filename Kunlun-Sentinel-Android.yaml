@@ -1,11 +1,15 @@
 # ==============================================================================
-# Kunlun-Sentinel-Android.yaml (v2.1.0)
+# Kunlun-Sentinel-Android.yaml (v2.1.1)
 # 日期：2026-12-12
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-Android.yaml（后续迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/MihomoSmart-eBPF.yaml (de81c99)
 # 适配环境：红米 K90 Pro Max（Android 16 Root + BoxProxy App 纯核心 eBPF 模式）
 # 适配核心：liuran001/mihomo (alpha-smart-574c6db-ebpf)
 # 核心变更摘要：
+#   [v2.1.1 适配 Subs-Check-Pro Root 系统模块（eBPF 精准排除专属 UID 29999）]
+#   1. ebpf-in.local 新增 exclude-uid: [29999]（源码 listener/config/ebpf.go:49 原生支持），
+#      精准放行以低权限 UID 29999 / GID 3003 运行的 Subs-Check-Pro Root 模块守护进程，
+#      彻底防 eBPF 检测回环且绝不误放行其他 Root 进程（同时保留 exclude-package 兼容过渡）。
 #   [v2.1.0 全美去送中自动化闭环接入（Sub-Store + subs-free 双源纯净分离）]
 #   1. proxy-providers 双源彻底分离防重复：原 团子机场 增补 exclude-filter: *FilterUS（港/日/新/韩/台/英/欧/冷门原封不动），
 #      新增 团子美区纯净（拉取本机 subs-free http://127.0.0.1:8199/sub/KunlunAI/all.yaml，入口级 filter 直接剔除全部 YT-CN 送中
@@ -133,6 +137,7 @@ listeners:
       ipv6: true
       bypass-private-address: true
       include-android-user: [0, 10, 11, 999]
+      exclude-uid: [29999]
       exclude-package: [com.sinspired.subs_free]
 
     # shared:

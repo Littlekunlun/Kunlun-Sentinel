@@ -1,0 +1,76 @@
+#!/system/bin/sh
+
+SKIPUNZIP=1
+DATA_DIR="/data/adb/subs-check-pro"
+RUN_UID=29999
+RUN_GID=3003
+
+if [ "$BOOTMODE" != true ]; then
+  abort "! 请在 Magisk / KernelSU / APatch 管理器中安装，不支持 Recovery 刷入"
+fi
+
+if [ "$ARCH" != "arm64" ]; then
+  abort "! 本模块仅支持 arm64-v8a 设备（当前架构: ${ARCH}）"
+fi
+
+ui_print "=============================================="
+ui_print "  Subs-Check-Pro (Kunlun-Sentinel) 模块安装"
+ui_print "=============================================="
+
+# 若旧实例正在运行，先平滑停止避免覆盖二进制时 Text file busy
+if [ -f "${DATA_DIR}/subs-check-pro.pid" ]; then
+  OLD_PID=$(cat "${DATA_DIR}/subs-check-pro.pid" 2>/dev/null)
+  if [ -n "$OLD_PID" ] && [ -d "/proc/${OLD_PID}" ]; then
+    ui_print "- 停止正在运行的旧版 subs-check-pro (PID: ${OLD_PID})"
+    kill -15 "$OLD_PID" 2>/dev/null
+    sleep 1
+    [ -d "/proc/${OLD_PID}" ] && kill -9 "$OLD_PID" 2>/dev/null
+  fi
+fi
+
+ui_print "- 解压模块文件..."
+unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >&2
+
+mkdir -p "${DATA_DIR}/bin" "${DATA_DIR}/config" "${DATA_DIR}/output" "${DATA_DIR}/logs" "${DATA_DIR}/tmp"
+
+# 部署核心二进制（若 zip 内置则安装/升级）
+if [ -f "${MODPATH}/bin/subs-check-pro" ]; then
+  ui_print "- 安装 subs-check-pro (ARM64 静态核心)..."
+  cp -f "${MODPATH}/bin/subs-check-pro" "${DATA_DIR}/bin/subs-check-pro"
+  rm -rf "${MODPATH}/bin"
+else
+  ui_print "! 模块包未内置核心，重启后请执行 scripts/update_core.sh 在线拉取"
+fi
+
+# 保护用户已有配置：覆盖安装绝不覆盖现有 config.yaml
+if [ -f "${MODPATH}/config/config.yaml" ]; then
+  cp -f "${MODPATH}/config/config.yaml" "${DATA_DIR}/config/config.yaml.default"
+  if [ ! -f "${DATA_DIR}/config/config.yaml" ]; then
+    ui_print "- 首次安装：写入默认省电配置 ${DATA_DIR}/config/config.yaml"
+    cp -f "${MODPATH}/config/config.yaml" "${DATA_DIR}/config/config.yaml"
+  else
+    ui_print "- 检测到已有配置，保留您的 ${DATA_DIR}/config/config.yaml 不覆盖"
+    ui_print "  （新版默认模板已另存为 config.yaml.default 供参考）"
+  fi
+  rm -rf "${MODPATH}/config"
+fi
+
+ui_print "- 设置目录与低权限运行归属 (UID=${RUN_UID}, GID=${RUN_GID})..."
+set_perm_recursive "$MODPATH" 0 0 0755 0644
+set_perm "${MODPATH}/service.sh" 0 0 0755
+set_perm "${MODPATH}/action.sh" 0 0 0755
+set_perm "${MODPATH}/uninstall.sh" 0 0 0755
+set_perm_recursive "${MODPATH}/scripts" 0 0 0755 0755
+
+chown -R "${RUN_UID}:${RUN_GID}" "${DATA_DIR}"
+chmod 0755 "${DATA_DIR}" "${DATA_DIR}/bin" "${DATA_DIR}/config" "${DATA_DIR}/output" "${DATA_DIR}/logs" "${DATA_DIR}/tmp"
+[ -f "${DATA_DIR}/bin/subs-check-pro" ] && chmod 0755 "${DATA_DIR}/bin/subs-check-pro"
+[ -f "${DATA_DIR}/config/config.yaml" ] && chmod 0644 "${DATA_DIR}/config/config.yaml"
+
+ui_print "----------------------------------------------"
+ui_print "安装完成！请重启手机使系统守护进程生效。"
+ui_print "  WebUI : http://127.0.0.1:8199/admin"
+ui_print "  订阅  : http://127.0.0.1:8199/sub/KunlunAI/all.yaml"
+ui_print "  配置  : ${DATA_DIR}/config/config.yaml"
+ui_print "  提醒  : 请确保 Mihomo eBPF 已配置 exclude-uid: [29999]"
+ui_print "=============================================="
