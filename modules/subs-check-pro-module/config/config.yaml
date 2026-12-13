@@ -4,15 +4,15 @@
 # 模块覆盖升级时会自动保留本文件，不会覆盖您的修改
 # ==============================================================================
 
-# 每天 04:00 和 16:00 自动巡检（也可随时在 WebUI 手动点击开始检测）
-cron-expression: '0 4,16 * * *'
+# 每小时整点自动巡检（也可随时在 WebUI 手动点击开始检测）
+cron-expression: '0 * * * *'
 
 # 手机温和并发（仅测几十个美国节点，快且省电不发热）
 alive-concurrent: 30
 speed-concurrent: 4
 media-concurrent: 20
 concurrent: 10
-timeout: 6000
+timeout: 8000
 max-latency: 0
 success-limit: 0
 ipv6: false
