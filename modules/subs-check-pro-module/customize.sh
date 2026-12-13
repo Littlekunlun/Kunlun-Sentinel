@@ -1,7 +1,8 @@
 #!/system/bin/sh
 
 SKIPUNZIP=1
-DATA_DIR="/data/adb/subs-check-pro"
+DATA_DIR="/data/local/subs-check-pro"
+LEGACY_DIR="/data/adb/subs-check-pro"
 RUN_UID=29999
 RUN_GID=3003
 
@@ -17,21 +18,33 @@ ui_print "=============================================="
 ui_print "  Subs-Check-Pro (Kunlun-Sentinel) 模块安装"
 ui_print "=============================================="
 
-# 若旧实例正在运行，先平滑停止避免覆盖二进制时 Text file busy
-if [ -f "${DATA_DIR}/subs-check-pro.pid" ]; then
-  OLD_PID=$(cat "${DATA_DIR}/subs-check-pro.pid" 2>/dev/null)
-  if [ -n "$OLD_PID" ] && [ -d "/proc/${OLD_PID}" ]; then
-    ui_print "- 停止正在运行的旧版 subs-check-pro (PID: ${OLD_PID})"
-    kill -15 "$OLD_PID" 2>/dev/null
-    sleep 1
-    [ -d "/proc/${OLD_PID}" ] && kill -9 "$OLD_PID" 2>/dev/null
+# 停止可能运行中的旧实例（兼容 v1.0.0 旧路径与当前路径）
+for pfile in "${DATA_DIR}/subs-check-pro.pid" "${LEGACY_DIR}/subs-check-pro.pid"; do
+  if [ -f "${pfile}" ]; then
+    OLD_PID=$(cat "${pfile}" 2>/dev/null)
+    if [ -n "$OLD_PID" ] && [ -d "/proc/${OLD_PID}" ]; then
+      ui_print "- 停止旧版 subs-check-pro (PID: ${OLD_PID})"
+      kill -15 "$OLD_PID" 2>/dev/null
+      sleep 1
+      [ -d "/proc/${OLD_PID}" ] && kill -9 "$OLD_PID" 2>/dev/null
+    fi
   fi
-fi
+done
 
 ui_print "- 解压模块文件..."
 unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >&2
 
 mkdir -p "${DATA_DIR}/bin" "${DATA_DIR}/config" "${DATA_DIR}/output" "${DATA_DIR}/logs" "${DATA_DIR}/tmp"
+
+# 自动迁移 v1.0.0 遗留数据目录 (/data/adb -> /data/local，绕开 /data/adb 0700 限制)
+if [ -d "${LEGACY_DIR}" ]; then
+  ui_print "- 检测到 v1.0.0 旧目录，正在迁移至 ${DATA_DIR}..."
+  if [ -f "${LEGACY_DIR}/config/config.yaml" ] && [ ! -f "${DATA_DIR}/config/config.yaml" ]; then
+    cp -f "${LEGACY_DIR}/config/config.yaml" "${DATA_DIR}/config/config.yaml"
+    sed -i 's|/data/adb/subs-check-pro|/data/local/subs-check-pro|g' "${DATA_DIR}/config/config.yaml" 2>/dev/null || true
+  fi
+  rm -rf "${LEGACY_DIR}"
+fi
 
 # 部署核心二进制（若 zip 内置则安装/升级）
 if [ -f "${MODPATH}/bin/subs-check-pro" ]; then
@@ -66,6 +79,7 @@ chown -R "${RUN_UID}:${RUN_GID}" "${DATA_DIR}"
 chmod 0755 "${DATA_DIR}" "${DATA_DIR}/bin" "${DATA_DIR}/config" "${DATA_DIR}/output" "${DATA_DIR}/logs" "${DATA_DIR}/tmp"
 [ -f "${DATA_DIR}/bin/subs-check-pro" ] && chmod 0755 "${DATA_DIR}/bin/subs-check-pro"
 [ -f "${DATA_DIR}/config/config.yaml" ] && chmod 0644 "${DATA_DIR}/config/config.yaml"
+chcon -R u:object_r:system_file:s0 "${DATA_DIR}/bin" 2>/dev/null || true
 
 ui_print "----------------------------------------------"
 ui_print "安装完成！请重启手机使系统守护进程生效。"

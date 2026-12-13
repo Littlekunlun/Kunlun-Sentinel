@@ -2,7 +2,7 @@
 
 MODDIR="${0%/*}"
 CONTROL="${MODDIR}/scripts/control.sh"
-LOG_FILE="/data/adb/subs-check-pro/logs/service.log"
+LOG_FILE="/data/local/subs-check-pro/logs/service.log"
 
 echo "=============================================="
 echo "  Subs-Check-Pro (Kunlun-Sentinel) 状态管理"

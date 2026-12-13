@@ -5,7 +5,7 @@
 
 SCRIPT_DIR="${0%/*}"
 CONTROL="${SCRIPT_DIR}/control.sh"
-DATA_DIR="/data/adb/subs-check-pro"
+DATA_DIR="/data/local/subs-check-pro"
 BIN_PATH="${DATA_DIR}/bin/subs-check-pro"
 TMP_DIR="${DATA_DIR}/tmp/core_update"
 GH_PROXY="https://gh-proxy.org/"
@@ -87,6 +87,7 @@ sh "${CONTROL}" stop
 cp -f "${NEW_BIN}" "${BIN_PATH}"
 chown "${RUN_UID}:${RUN_GID}" "${BIN_PATH}"
 chmod 0755 "${BIN_PATH}"
+chcon u:object_r:system_file:s0 "${BIN_PATH}" 2>/dev/null || true
 rm -rf "${TMP_DIR}"
 
 echo "- 重启服务..."

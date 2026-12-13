@@ -1,5 +1,9 @@
 # Subs-Check-Pro Module Changelog
 
+## v1.0.1 (2026-12-12)
+- 修复 `setuidgid 29999:3003` 执行 `Permission denied`：Android `/data/adb` 父目录默认权限为 `0700 (root:root)`，导致非 root UID 无法穿越该目录；现将运行与数据目录迁移至标准可穿越路径 `/data/local/subs-check-pro`（不触碰 `/data/adb` 权限，安全无风险）
+- 覆盖安装自动迁移并清理 v1.0.0 遗留的 `/data/adb/subs-check-pro` 目录并保留配置
+
 ## v1.0.0 (2026-12-12)
 - 首个正式版本，内置官方 `sinspired/subs-check-pro` `v3.6.3` (`Linux_aarch64` 纯静态二进制，SHA256 校验通过)
 - 适配 Magisk / KernelSU / APatch 开机自启系统级守护进程，彻底摆脱小米澎湃 OS 杀后台问题

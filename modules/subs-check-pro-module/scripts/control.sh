@@ -1,6 +1,6 @@
 #!/system/bin/sh
 
-DATA_DIR="/data/adb/subs-check-pro"
+DATA_DIR="/data/local/subs-check-pro"
 BIN_PATH="${DATA_DIR}/bin/subs-check-pro"
 CONFIG_PATH="${DATA_DIR}/config/config.yaml"
 PID_FILE="${DATA_DIR}/subs-check-pro.pid"
@@ -70,6 +70,7 @@ start_service() {
   mkdir -p "${DATA_DIR}/output" "${DATA_DIR}/logs" "${TMP_DIR}"
   rotate_log
   chown -R "${RUN_UID}:${RUN_GID}" "${DATA_DIR}"
+  chmod 0755 "${DATA_DIR}" "${DATA_DIR}/bin" "${DATA_DIR}/config" "${DATA_DIR}/output" "${DATA_DIR}/logs" "${TMP_DIR}"
   chmod 0755 "${BIN_PATH}"
 
   export SSL_CERT_DIR="/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts"
@@ -80,6 +81,10 @@ start_service() {
   cd "${DATA_DIR}" || return 1
 
   if [ -n "${BUSYBOX}" ] && "${BUSYBOX}" setuidgid "${RUN_UID}:${RUN_GID}" true 2>/dev/null; then
+    if ! "${BUSYBOX}" setuidgid "${RUN_UID}:${RUN_GID}" test -x "${BIN_PATH}" 2>/dev/null; then
+      log_msg "WARN: UID ${RUN_UID} cannot traverse to ${BIN_PATH}; diagnostics:"
+      ls -ld /data /data/local "${DATA_DIR}" "${DATA_DIR}/bin" "${BIN_PATH}" >> "${LOG_FILE}" 2>&1
+    fi
     log_msg "Starting subs-check-pro via busybox setuidgid ${RUN_UID}:${RUN_GID}"
     nohup "${BUSYBOX}" setuidgid "${RUN_UID}:${RUN_GID}" "${BIN_PATH}" -f "${CONFIG_PATH}" >> "${LOG_FILE}" 2>&1 &
   elif [ -n "${BUSYBOX}" ] && "${BUSYBOX}" chpst -u ":${RUN_UID}:${RUN_GID}" true 2>/dev/null; then

@@ -1,6 +1,6 @@
 # ==============================================================================
 # Subs-Check-Pro Android 16 Root 模块默认配置（Kunlun-Sentinel 定制）
-# 实际生效路径：/data/adb/subs-check-pro/config/config.yaml
+# 实际生效路径：/data/local/subs-check-pro/config/config.yaml
 # 模块覆盖升级时会自动保留本文件，不会覆盖您的修改
 # ==============================================================================
 
@@ -53,8 +53,8 @@ platforms:
 drop-bad-cf-nodes: false
 isp-check: false
 
-# 输出与存储目录（持久化保存在 /data/adb/subs-check-pro/output）
-output-dir: '/data/adb/subs-check-pro/output'
+# 输出与存储目录（持久化保存在 /data/local/subs-check-pro/output）
+output-dir: '/data/local/subs-check-pro/output'
 save-method: 'local'
 
 # GitHub 加速（用于 GeoIP 库与核心自动更新）
