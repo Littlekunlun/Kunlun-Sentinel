@@ -6,7 +6,7 @@ CONFIG_PATH="${DATA_DIR}/config/config.yaml"
 PID_FILE="${DATA_DIR}/subs-check-pro.pid"
 LOG_FILE="${DATA_DIR}/logs/service.log"
 TMP_DIR="${DATA_DIR}/tmp"
-RUN_UID=29999
+RUN_UID=3003
 RUN_GID=3003
 
 find_busybox() {

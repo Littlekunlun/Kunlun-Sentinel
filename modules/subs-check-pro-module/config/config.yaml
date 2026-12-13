@@ -17,7 +17,10 @@ max-latency: 0
 success-limit: 0
 ipv6: false
 
-# 节点域名解析走国内加密 DoH（不依赖 /etc/resolv.conf，绕过 53 端口劫持）
+# 节点域名与主解析均走国内加密 DoH（不依赖 /etc/resolv.conf，绕过 53 端口劫持）
+nameserver:
+  - https://223.5.5.5/dns-query
+  - https://1.12.12.12/dns-query
 proxy-server-nameserver:
   - https://223.5.5.5/dns-query
   - https://1.12.12.12/dns-query

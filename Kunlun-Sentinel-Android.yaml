@@ -1,11 +1,15 @@
 # ==============================================================================
-# Kunlun-Sentinel-Android.yaml (v2.1.1)
-# 日期：2026-12-12
+# Kunlun-Sentinel-Android.yaml (v2.1.2)
+# 日期：2026-12-13
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-Android.yaml（后续迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/MihomoSmart-eBPF.yaml (de81c99)
 # 适配环境：红米 K90 Pro Max（Android 16 Root + BoxProxy App 纯核心 eBPF 模式）
 # 适配核心：liuran001/mihomo (alpha-smart-574c6db-ebpf)
 # 核心变更摘要：
+#   [v2.1.2 适配 Subs-Check-Pro 模块 v1.0.2 系统级 UID 3003 并清理已卸载 subs-free 残留]
+#   1. ebpf-in.local.exclude-uid 由 [29999] 调整为 [3003]（AID_INET < AID_APP_START 10000，
+#      解决 Android 16 / 澎湃 OS netd eBPF 防火墙静默丢弃非注册 App UID >= 10000 外网直连包的问题）；
+#   2. 移除已卸载的 com.sinspired.subs_free 在 exclude-package 与 rules 中的残留条目，消除启动红字告警。
 #   [v2.1.1 适配 Subs-Check-Pro Root 系统模块（eBPF 精准排除专属 UID 29999）]
 #   1. ebpf-in.local 新增 exclude-uid: [29999]（源码 listener/config/ebpf.go:49 原生支持），
 #      精准放行以低权限 UID 29999 / GID 3003 运行的 Subs-Check-Pro Root 模块守护进程，
@@ -137,8 +141,7 @@ listeners:
       ipv6: true
       bypass-private-address: true
       include-android-user: [0, 10, 11, 999]
-      exclude-uid: [29999]
-      exclude-package: [com.sinspired.subs_free]
+      exclude-uid: [3003]
 
     # shared:
     #   data-plane: packet_rewrite
@@ -337,8 +340,6 @@ rules:
   - DST-PORT,5228,GoogleFCM
   - DST-PORT,5229,GoogleFCM
   - DST-PORT,5230,GoogleFCM
-
-  - PROCESS-NAME,com.sinspired.subs_free,直接连接
 
   - DOMAIN-SUFFIX,duboji.vip,订阅拉取
   - DOMAIN-SUFFIX,gh-proxy.org,订阅拉取

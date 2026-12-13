@@ -5,7 +5,7 @@
 ## 核心特性
 
 - **系统级守护进程**：开机自启（等待 Sub-Store `127.0.0.1:3001` 就绪后拉起），不占桌面图标，比带 WebView 的 GUI App 更省内存。
-- **低权限隔离 + eBPF 精准防回环**：以专属 **`UID 29999 / GID 3003 (AID_INET)`** 运行，配合 `Kunlun-Sentinel-Android.yaml` 内 `ebpf-in.local.exclude-uid: [29999]` 在内核层零回环直连探测，绝不误放行其他 Root 进程。
+- **低权限隔离 + eBPF 精准防回环**：以专属 **`UID 3003 / GID 3003 (AID_INET)`** 运行（严格 `< AID_APP_START(10000)`，豁免 Android 16 / 澎湃 OS `netd` eBPF 防火墙拦截），配合 `Kunlun-Sentinel-Android.yaml` 内 `ebpf-in.local.exclude-uid: [3003]` 在内核层零回环直连探测，绝不误放行其他 Root 进程。
 - **仅监听本机回环**：默认绑定 `127.0.0.1:8199`，不向局域网暴露端口。
 - **跨升级保留配置**：重刷或在线更新模块时，绝不覆盖您的 `/data/local/subs-check-pro/config/config.yaml`。
 

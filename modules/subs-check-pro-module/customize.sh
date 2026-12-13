@@ -3,7 +3,7 @@
 SKIPUNZIP=1
 DATA_DIR="/data/local/subs-check-pro"
 LEGACY_DIR="/data/adb/subs-check-pro"
-RUN_UID=29999
+RUN_UID=3003
 RUN_GID=3003
 
 if [ "$BOOTMODE" != true ]; then
@@ -86,5 +86,5 @@ ui_print "安装完成！请重启手机使系统守护进程生效。"
 ui_print "  WebUI : http://127.0.0.1:8199/admin"
 ui_print "  订阅  : http://127.0.0.1:8199/sub/KunlunAI/all.yaml"
 ui_print "  配置  : ${DATA_DIR}/config/config.yaml"
-ui_print "  提醒  : 请确保 Mihomo eBPF 已配置 exclude-uid: [29999]"
+ui_print "  提醒  : 请确保 Mihomo eBPF 已配置 exclude-uid: [3003]"
 ui_print "=============================================="

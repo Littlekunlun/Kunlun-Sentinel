@@ -1,5 +1,10 @@
 # Subs-Check-Pro Module Changelog
 
+## v1.0.2 (2026-12-13)
+- **修复 Android 16 / 澎湃 OS 检测全部 0 节点（0 B 流量 / 全部超时）**：原 `UID 29999` 落在 `>= AID_APP_START (10000)` 区间且非 `PackageManager` 注册 App，会被 Android `netd` / `TrafficController` eBPF 出站防火墙（`uid_owner_map` / `uid_permission_map`）静默丢弃所有外网非回环数据包；现切换为系统级 **`UID 3003 / GID 3003 (AID_INET)`**（满足 `is_system_uid(3003) == true` 且无任何其他进程占用该 UID），配合 `Kunlun-Sentinel-Android.yaml` `v2.1.2` 的 `exclude-uid: [3003]` 彻底恢复直连探测
+- `action.sh` 新增 `UID 3003` 外网直连连通性快速自检，点击管理器 Action 即可实时确认外网畅通
+- 默认配置模板补充 `nameserver` 国内加密 DoH 与 `cron-expression: '0 * * * *'`、`timeout: 8000`、`update-on-startup: false`
+
 ## v1.0.1 (2026-12-12)
 - 修复 `setuidgid 29999:3003` 执行 `Permission denied`：Android `/data/adb` 父目录默认权限为 `0700 (root:root)`，导致非 root UID 无法穿越该目录；现将运行与数据目录迁移至标准可穿越路径 `/data/local/subs-check-pro`（不触碰 `/data/adb` 权限，安全无风险）
 - 覆盖安装自动迁移并清理 v1.0.0 遗留的 `/data/adb/subs-check-pro` 目录并保留配置

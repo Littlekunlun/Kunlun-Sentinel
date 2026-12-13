@@ -9,7 +9,7 @@ DATA_DIR="/data/local/subs-check-pro"
 BIN_PATH="${DATA_DIR}/bin/subs-check-pro"
 TMP_DIR="${DATA_DIR}/tmp/core_update"
 GH_PROXY="https://gh-proxy.org/"
-RUN_UID=29999
+RUN_UID=3003
 RUN_GID=3003
 
 export SSL_CERT_DIR="/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts"
