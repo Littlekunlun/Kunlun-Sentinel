@@ -1,11 +1,15 @@
 # ==============================================================================
-# Kunlun-Sentinel-Android.yaml (v2.0.9)
+# Kunlun-Sentinel-Android.yaml (v2.0.10)
 # 日期：2026-12-12
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-Android.yaml（后续迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/MihomoSmart-eBPF.yaml (de81c99)
 # 适配环境：红米 K90 Pro Max（Android 16 Root + BoxProxy App 纯核心 eBPF 模式）
 # 适配核心：liuran001/mihomo (alpha-smart-574c6db-ebpf)
 # 核心变更摘要：
+#   [v2.0.10 放行 subs-free 节点送中检测防 eBPF 回环]
+#   1. ebpf-in.local 新增 exclude-package: [com.sinspired.subs_free]（源码 ebpf.go:53 / android_uid.go:39-87 核验），
+#      在纯核心 eBPF 内核层直接豁免 subs-free 节点检测流量，无需改动 BoxProxy 分应用设置且不影响全局接管；
+#   2. rules 顶部（FCM 5228-5230 之后）增补 PROCESS-NAME,com.sinspired.subs_free,直接连接 作为规则层双保险兜底。
 #   [v2.0.9 将 11 个超级节点加回 美国AI精选组]
 #   1. 保留新组名 美国AI精选组，将其与 AI专用 / Gemini专用 / 人工智能 / 谷歌服务 的 filter 由 *FilterUSAI
 #      切回原 *FilterUSION（恢复包含全部 41 个美国 ION/DV/超级节点），并移除冗余的 FilterUSAI 锚点。
@@ -118,6 +122,7 @@ listeners:
       ipv6: true
       bypass-private-address: true
       include-android-user: [0, 10, 11, 999]
+      exclude-package: [com.sinspired.subs_free]
 
     # shared:
     #   data-plane: packet_rewrite
@@ -316,6 +321,8 @@ rules:
   - DST-PORT,5228,GoogleFCM
   - DST-PORT,5229,GoogleFCM
   - DST-PORT,5230,GoogleFCM
+
+  - PROCESS-NAME,com.sinspired.subs_free,直接连接
 
   - DOMAIN-SUFFIX,duboji.vip,订阅拉取
   - DOMAIN-SUFFIX,gh-proxy.org,订阅拉取
