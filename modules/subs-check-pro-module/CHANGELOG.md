@@ -1,5 +1,10 @@
 # Subs-Check-Pro Module Changelog
 
+## v1.0.3 (2026-12-13)
+- **新增「测完 1 秒自动热刷新 BoxProxy / Mihomo」回调机制**：内置 `/data/local/subs-check-pro/scripts/notify_mihomo.sh` 并接入 `subs-check-pro` 原生 `callback-script`；每次检测完成落盘 `all.yaml` 且 `SUCCESS_COUNT > 0` 时，自动清除继承的代理环境变量并通过本机 Mihomo REST API（`PUT 127.0.0.1:9090/providers/proxies/团子美区纯净`）秒级热重载，不重启核心、不断连接；若某次异常测出 `0` 节点则自动跳过不误刷
+- 覆盖升级时保留用户现有 `config.yaml`，并在未设置 `callback-script` 时自动追加，无需手动改配置
+- 回调脚本部署于 `/data/local/subs-check-pro/scripts/`（属主 `3003:3003`），支持 `curl` 与 Android 内置 `/system/bin/toybox nc` 双引擎，零 `/data/adb` 权限依赖
+
 ## v1.0.2 (2026-12-13)
 - **修复 Android 16 / 澎湃 OS 检测全部 0 节点（0 B 流量 / 全部超时）**：原 `UID 29999` 落在 `>= AID_APP_START (10000)` 区间且非 `PackageManager` 注册 App，会被 Android `netd` / `TrafficController` eBPF 出站防火墙（`uid_owner_map` / `uid_permission_map`）静默丢弃所有外网非回环数据包；现切换为系统级 **`UID 3003 / GID 3003 (AID_INET)`**（满足 `is_system_uid(3003) == true` 且无任何其他进程占用该 UID），配合 `Kunlun-Sentinel-Android.yaml` `v2.1.2` 的 `exclude-uid: [3003]` 彻底恢复直连探测
 - `action.sh` 新增 `UID 3003` 外网直连连通性快速自检，点击管理器 Action 即可实时确认外网畅通

@@ -67,11 +67,13 @@ start_service() {
     return 1
   fi
 
-  mkdir -p "${DATA_DIR}/output" "${DATA_DIR}/logs" "${TMP_DIR}"
+  mkdir -p "${DATA_DIR}/output" "${DATA_DIR}/logs" "${TMP_DIR}" "${DATA_DIR}/scripts"
   rotate_log
   chown -R "${RUN_UID}:${RUN_GID}" "${DATA_DIR}"
-  chmod 0755 "${DATA_DIR}" "${DATA_DIR}/bin" "${DATA_DIR}/config" "${DATA_DIR}/output" "${DATA_DIR}/logs" "${TMP_DIR}"
+  chmod 0755 "${DATA_DIR}" "${DATA_DIR}/bin" "${DATA_DIR}/config" "${DATA_DIR}/output" "${DATA_DIR}/logs" "${TMP_DIR}" "${DATA_DIR}/scripts"
   chmod 0755 "${BIN_PATH}"
+  [ -f "${DATA_DIR}/scripts/notify_mihomo.sh" ] && chmod 0755 "${DATA_DIR}/scripts/notify_mihomo.sh"
+  chcon -R u:object_r:system_file:s0 "${DATA_DIR}/scripts" 2>/dev/null || true
 
   export SSL_CERT_DIR="/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts"
   export TZ="Asia/Shanghai"

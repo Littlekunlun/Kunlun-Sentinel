@@ -7,7 +7,8 @@
 - **系统级守护进程**：开机自启（等待 Sub-Store `127.0.0.1:3001` 就绪后拉起），不占桌面图标，比带 WebView 的 GUI App 更省内存。
 - **低权限隔离 + eBPF 精准防回环**：以专属 **`UID 3003 / GID 3003 (AID_INET)`** 运行（严格 `< AID_APP_START(10000)`，豁免 Android 16 / 澎湃 OS `netd` eBPF 防火墙拦截），配合 `Kunlun-Sentinel-Android.yaml` 内 `ebpf-in.local.exclude-uid: [3003]` 在内核层零回环直连探测，绝不误放行其他 Root 进程。
 - **仅监听本机回环**：默认绑定 `127.0.0.1:8199`，不向局域网暴露端口。
-- **跨升级保留配置**：重刷或在线更新模块时，绝不覆盖您的 `/data/local/subs-check-pro/config/config.yaml`。
+- **测完 1 秒实时热更新 Mihomo / BoxProxy（`v1.0.3+`）**：内置 `notify_mihomo.sh`（自动挂载 `callback-script`），每次整点或手动测速落盘后 1 秒内调用本机 REST API 热重载 `团子美区纯净` 节点池（不重启核心、不断流，0 节点时自动跳过保底）。
+- **跨升级保留配置**：重刷或在线更新模块时，绝不覆盖您的 `/data/local/subs-check-pro/config/config.yaml`（`v1.0.3+` 仅在缺失 `callback-script` 时安全追加一行）。
 
 ## 安装与使用
 

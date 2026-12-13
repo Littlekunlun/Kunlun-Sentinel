@@ -60,6 +60,9 @@ isp-check: false
 output-dir: '/data/local/subs-check-pro/output'
 save-method: 'local'
 
+# 每次检测完成并落盘 all.yaml 后，1 秒内热刷新本机 Mihomo/BoxProxy 的 团子美区纯净 Provider（不重启核心）
+callback-script: '/data/local/subs-check-pro/scripts/notify_mihomo.sh'
+
 # GitHub 加速（用于 GeoIP 库与核心自动更新）
 github-proxy: 'https://gh-proxy.org/'
 

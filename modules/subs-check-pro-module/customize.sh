@@ -34,7 +34,7 @@ done
 ui_print "- 解压模块文件..."
 unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >&2
 
-mkdir -p "${DATA_DIR}/bin" "${DATA_DIR}/config" "${DATA_DIR}/output" "${DATA_DIR}/logs" "${DATA_DIR}/tmp"
+mkdir -p "${DATA_DIR}/bin" "${DATA_DIR}/config" "${DATA_DIR}/output" "${DATA_DIR}/logs" "${DATA_DIR}/tmp" "${DATA_DIR}/scripts"
 
 # 自动迁移 v1.0.0 遗留数据目录 (/data/adb -> /data/local，绕开 /data/adb 0700 限制)
 if [ -d "${LEGACY_DIR}" ]; then
@@ -55,7 +55,13 @@ else
   ui_print "! 模块包未内置核心，重启后请执行 scripts/update_core.sh 在线拉取"
 fi
 
-# 保护用户已有配置：覆盖安装绝不覆盖现有 config.yaml
+# 部署测完自动热刷新 Mihomo 回调脚本至可穿越目录（UID 3003 可直接执行）
+if [ -f "${MODPATH}/scripts/notify_mihomo.sh" ]; then
+  ui_print "- 部署 Mihomo 测完自动热刷新回调脚本..."
+  cp -f "${MODPATH}/scripts/notify_mihomo.sh" "${DATA_DIR}/scripts/notify_mihomo.sh"
+fi
+
+# 保护用户已有配置：覆盖安装绝不覆盖现有 config.yaml，仅在未设置 callback-script 时自动追加
 if [ -f "${MODPATH}/config/config.yaml" ]; then
   cp -f "${MODPATH}/config/config.yaml" "${DATA_DIR}/config/config.yaml.default"
   if [ ! -f "${DATA_DIR}/config/config.yaml" ]; then
@@ -63,6 +69,10 @@ if [ -f "${MODPATH}/config/config.yaml" ]; then
     cp -f "${MODPATH}/config/config.yaml" "${DATA_DIR}/config/config.yaml"
   else
     ui_print "- 检测到已有配置，保留您的 ${DATA_DIR}/config/config.yaml 不覆盖"
+    if ! grep -Eq '^[[:space:]]*callback-script:[[:space:]]*[^[:space:]#]+' "${DATA_DIR}/config/config.yaml" 2>/dev/null; then
+      printf "\n# 每次检测完成并落盘 all.yaml 后，1 秒内热刷新本机 Mihomo/BoxProxy 的 团子美区纯净 Provider\ncallback-script: '/data/local/subs-check-pro/scripts/notify_mihomo.sh'\n" >> "${DATA_DIR}/config/config.yaml"
+      ui_print "  [OK] 已自动为现有配置追加 callback-script（测完 1 秒热刷新 BoxProxy）"
+    fi
     ui_print "  （新版默认模板已另存为 config.yaml.default 供参考）"
   fi
   rm -rf "${MODPATH}/config"
@@ -76,10 +86,12 @@ set_perm "${MODPATH}/uninstall.sh" 0 0 0755
 set_perm_recursive "${MODPATH}/scripts" 0 0 0755 0755
 
 chown -R "${RUN_UID}:${RUN_GID}" "${DATA_DIR}"
-chmod 0755 "${DATA_DIR}" "${DATA_DIR}/bin" "${DATA_DIR}/config" "${DATA_DIR}/output" "${DATA_DIR}/logs" "${DATA_DIR}/tmp"
+chmod 0755 "${DATA_DIR}" "${DATA_DIR}/bin" "${DATA_DIR}/config" "${DATA_DIR}/output" "${DATA_DIR}/logs" "${DATA_DIR}/tmp" "${DATA_DIR}/scripts"
 [ -f "${DATA_DIR}/bin/subs-check-pro" ] && chmod 0755 "${DATA_DIR}/bin/subs-check-pro"
+[ -f "${DATA_DIR}/scripts/notify_mihomo.sh" ] && chmod 0755 "${DATA_DIR}/scripts/notify_mihomo.sh"
 [ -f "${DATA_DIR}/config/config.yaml" ] && chmod 0644 "${DATA_DIR}/config/config.yaml"
 chcon -R u:object_r:system_file:s0 "${DATA_DIR}/bin" 2>/dev/null || true
+chcon -R u:object_r:system_file:s0 "${DATA_DIR}/scripts" 2>/dev/null || true
 
 ui_print "----------------------------------------------"
 ui_print "安装完成！请重启手机使系统守护进程生效。"
