@@ -1,11 +1,19 @@
 # ==============================================================================
-# Kunlun-Sentinel-Android.yaml (v2.0.10)
+# Kunlun-Sentinel-Android.yaml (v2.1.0)
 # 日期：2026-12-12
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-Android.yaml（后续迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/MihomoSmart-eBPF.yaml (de81c99)
 # 适配环境：红米 K90 Pro Max（Android 16 Root + BoxProxy App 纯核心 eBPF 模式）
 # 适配核心：liuran001/mihomo (alpha-smart-574c6db-ebpf)
 # 核心变更摘要：
+#   [v2.1.0 全美去送中自动化闭环接入（Sub-Store + subs-free 双源纯净分离）]
+#   1. proxy-providers 双源彻底分离防重复：原 团子机场 增补 exclude-filter: *FilterUS（港/日/新/韩/台/英/欧/冷门原封不动），
+#      新增 团子美区纯净（拉取本机 subs-free http://127.0.0.1:8199/sub/KunlunAI/all.yaml，入口级 filter 直接剔除全部 YT-CN 送中
+#      与双检失败节点，实测 39 节点自动剔除 14 个送中 + 1 个未检通，保留 24 个纯净美区节点）；
+#   2. 基于 subs-free 实测 #US招牌/#US普通 备注标签新建两档锚点：
+#      - FilterUSCleanVIP（未送中 US招牌，原 ION/超级节点/DV）专供 团子招牌主用组（实测 19 节点）；
+#      - FilterUSAI（未送中 + 实测解锁 GM 的 US招牌）专供 美国AI精选组 / AI专用 / Gemini专用 / 人工智能 / 谷歌服务（实测 17 节点）；
+#      - 美国智能 / 一键智能 / 手动选择 自动汇聚全部 24 个未送中美国节点（19 US招牌 + 5 US普通），全美零送中且零重复。
 #   [v2.0.10 放行 subs-free 节点送中检测防 eBPF 回环]
 #   1. ebpf-in.local 新增 exclude-package: [com.sinspired.subs_free]（源码 ebpf.go:53 / android_uid.go:39-87 核验），
 #      在纯核心 eBPF 内核层直接豁免 subs-free 节点检测流量，无需改动 BoxProxy 分应用设置且不影响全局接管；
@@ -82,7 +90,9 @@ FilterEU: &FilterEU '^(?=.*(?i)(奥地利|比利时|保加利亚|克罗地亚|�
 FilterOT: &FilterOT '^(?!.*(?i)(DIRECT|直接连接|美|港|坡|台|韩|(?<!尼)日(?!利)|新加坡|狮城|南朝鲜|首尔|奥地利|比利时|保加利亚|克罗地亚|塞尔维亚|捷克|丹麦|爱沙尼亚|芬兰|法国|德国|希腊|匈牙利|爱尔兰|意大利|拉脱维亚|立陶宛|卢森堡|马耳他|荷兰|波兰|葡萄牙|罗马尼亚|斯洛伐克|斯洛文尼亚|西班牙|瑞士|瑞典|挪威|冰岛|(?<!精)英国|伦敦|🇭🇰|🇹🇼|🇸🇬|🇯🇵|🇰🇷|🇺🇸|🇬🇧|🇦🇹|🇧🇪|🇨🇿|🇩🇰|🇫🇮|🇫🇷|🇩🇪|🇮🇪|🇮🇹|🇱🇹|🇱🇺|🇳🇱|🇵🇱|🇸🇪|🇨🇭|🇪🇸|🇳🇴|HK|TW|SG|JP|KR|US|GB|(?<![a-z])UK(?![a-z])|CDG|FRA|AMS|MAD|BCN|FCO|MUC|BRU|HKG|TPE|TSA|KHH|SIN|XSP|NRT|HND|KIX|CTS|FUK|JFK|LAX|ORD|ATL|DFW|SFO|MIA|SEA|IAD|LHR|LGW|ZRH|VIE|WAW|ARN|HEL|DUB|CPH|OSL|PRG|BUD|ATH|LIS))'
 FilterAL: &FilterAL '^(?!.*(DIRECT|直接连接|群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|USE|USED|TOTAL|EXPIRE|EMAIL|Panel|Channel|Author))'
 
-FilterUSION: &FilterUSION '^(?i)(?=.*美国)(?=.*(?:ION|超级节点|(?<![a-z])DV(?![a-z])))(?!.*(?:延迟|倍)).*$'
+# 原 FilterUSION（美国 ION/超级节点/DV）已前置至手机 Sub-Store US-VIP 组合订阅并由 subs-free 追加 #US招牌 标记
+FilterUSCleanVIP: &FilterUSCleanVIP '^(?=.*\|(?:GM|YT)\|)(?=.*\|US招牌$)(?!.*\|YT-CN\|).*$'
+FilterUSAI: &FilterUSAI '^(?=.*\|GM\|)(?=.*\|US招牌$)(?!.*\|YT-CN\|).*$'
 
 SelectFB: &SelectFB {type: select, proxies: [团子招牌主用组, 一键智能, 故障转移, 香港智能, 狮城智能, 日本智能, 韩国智能, 美国智能, 台湾智能, 欧洲智能, 冷门自选, 手动选择, 直接连接]}
 SelectPY: &SelectPY {type: select, proxies: [默认代理, 团子招牌主用组, 一键智能, 故障转移, 香港智能, 狮城智能, 日本智能, 韩国智能, 美国智能, 台湾智能, 欧洲智能, 冷门自选, 手动选择, 直接连接]}
@@ -91,7 +101,8 @@ SelectSG: &SelectSG {type: select, proxies: [狮城智能, 默认代理, 故障�
 SelectUS: &SelectUS {type: select, proxies: [美国智能, 默认代理, 故障转移, 香港智能, 狮城智能, 日本智能, 韩国智能, 台湾智能, 欧洲智能, 冷门自选, 手动选择, 直接连接]}
 
 proxy-providers:
-  团子机场: {<<: *BaseProvider, url: 'http://127.0.0.1:3001/KunlunEmpyrean/download/%E5%9B%A2%E5%AD%90', override: {additional-prefix: '[团子] '}}
+  团子机场: {<<: *BaseProvider, url: 'http://127.0.0.1:3001/KunlunEmpyrean/download/%E5%9B%A2%E5%AD%90', exclude-filter: *FilterUS, override: {additional-prefix: '[团子] '}}
+  团子美区纯净: {<<: *BaseProvider, url: 'http://127.0.0.1:8199/sub/KunlunAI/all.yaml', filter: '^(?=.*\|(?:GM|YT)\|)(?!.*\|YT-CN\|).*$', override: {additional-prefix: '[美净] '}}
 
 listeners:
   - {name: SS-IN,  type: shadowsocks, listen: 127.0.0.1, port: 10000, udp: true, password: local_proxy_123, cipher: aes-256-gcm}
@@ -262,15 +273,15 @@ proxy-groups:
 
   - {name: 订阅拉取, type: select, proxies: [直接连接, 默认代理, 一键智能], icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Download.png}
 
-  - {name: 美国AI精选组, <<: *BaseSmart, use: [团子机场], filter: *FilterUSION, icon: https://gh-proxy.org/https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/AiDeer.png}
+  - {name: 美国AI精选组, <<: *BaseSmart, use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/AiDeer.png}
 
   - {name: 手动选择, type: select, include-all: true, empty-fallback: REJECT, filter: *FilterAL, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Server.png}
 
-  - {name: AI专用, type: select, empty-fallback: REJECT, proxies: [美国AI精选组, 美国智能], use: [团子机场], filter: *FilterUSION, icon: https://gh-proxy.org/https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Claude_01.png}
+  - {name: AI专用, type: select, empty-fallback: REJECT, proxies: [美国AI精选组, 美国智能], use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Claude_01.png}
 
-  - {name: Gemini专用, type: select, empty-fallback: REJECT, proxies: [美国AI精选组, 美国智能, 默认代理], use: [团子机场], filter: *FilterUSION, icon: https://gh-proxy.org/https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Gemini_01.png}
+  - {name: Gemini专用, type: select, empty-fallback: REJECT, proxies: [美国AI精选组, 美国智能, 默认代理], use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Gemini_01.png}
 
-  - {name: 团子招牌主用组, <<: *BaseSmart, use: [团子机场], filter: *FilterUSION, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Rocket.png}
+  - {name: 团子招牌主用组, <<: *BaseSmart, use: [团子美区纯净], filter: *FilterUSCleanVIP, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Rocket.png}
 
   - {name: 默认代理,     <<: *SelectFB, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Static.png}
   - {name: 故障转移,     <<: *BaseFB, proxies: [香港智能, 狮城智能, 日本智能, 韩国智能, 美国智能, 台湾智能, 欧洲智能, 手动选择, 冷门自选], icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/ULB.png}
@@ -294,14 +305,14 @@ proxy-groups:
   - {name: 推特社交,     <<: *SelectPY, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/X.png}
   - {name: 社交平台,     <<: *SelectPY, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/PBS.png}
 
-  - {name: 人工智能,     type: select, empty-fallback: REJECT, proxies: [美国AI精选组, AI专用, 美国智能], use: [团子机场], filter: *FilterUSION, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/AI.png}
+  - {name: 人工智能,     type: select, empty-fallback: REJECT, proxies: [美国AI精选组, AI专用, 美国智能], use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/AI.png}
 
   - {name: 货币平台,     <<: *SelectSG, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Orz-3/mini/master/Alpha/Bitcloud.png}
   - {name: 游戏平台,     <<: *SelectPY, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Game.png}
   - {name: Github,       <<: *SelectPY, icon: https://gh-proxy.org/https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/github(1).png}
   - {name: 微软服务,     <<: *SelectPY, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Microsoft.png}
 
-  - {name: 谷歌服务,     type: select, empty-fallback: REJECT, proxies: [美国AI精选组, 默认代理, 团子招牌主用组, 一键智能, 故障转移, 香港智能, 狮城智能, 日本智能, 韩国智能, 美国智能, 台湾智能, 欧洲智能, 冷门自选, 手动选择, 直接连接], use: [团子机场], filter: *FilterUSION, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Google_Search.png}
+  - {name: 谷歌服务,     type: select, empty-fallback: REJECT, proxies: [美国AI精选组, 默认代理, 团子招牌主用组, 一键智能, 故障转移, 香港智能, 狮城智能, 日本智能, 韩国智能, 美国智能, 台湾智能, 欧洲智能, 冷门自选, 手动选择, 直接连接], use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Google_Search.png}
   - {name: 苹果服务,     <<: *SelectPY, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Apple.png}
 
   - {name: 冷门自选,     type: select, include-all: true, empty-fallback: REJECT, filter: *FilterOT, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Europe_Map.png}
