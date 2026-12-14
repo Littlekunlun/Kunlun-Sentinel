@@ -1,11 +1,16 @@
 # ==============================================================================
-# Kunlun-Sentinel-PC.yaml (PC v2.1.0)
-# 日期：2026-12-12
+# Kunlun-Sentinel-PC.yaml (PC v2.1.1)
+# 日期：2026-12-14
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-PC.yaml（后续电脑版迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/tuanzi-pc.yaml (de81c99)
 # 适配环境：Windows 11 25H2 + 裸核脚本 start.bat + Sub-Store (25501) + Subs-Check-Pro (8199)
-# 适配核心：liuran001/mihomo (mihomo-windows-amd64-v3.exe, alpha-smart-574c6db-ebpf)
+# 适配核心：liuran001/mihomo (mihomo-windows-amd64-v3.exe, alpha-smart-9a6d2e8-ebpf)
 # 核心变更摘要：
+#   [PC v2.1.1 适配核心 9a6d2e8 Smart 单组 sticky 参数，对齐手机 v2.1.3]
+#   1. 仅为 美国AI精选组（服务 Gemini专用 / AI专用 / 人工智能 / 谷歌服务）单独开启 sticky: true
+#      （源码 commit 2556897：保护 AI 对话与生图长连接不被小幅波动打断，卡死 10s 仍兜底重连）；
+#   2. 团子招牌主用组（油管视频 / 默认代理 / 下载等）与各地区智能组保持新默认 sticky: false，
+#      配合核心原生 1MB 慢传输自动识别，遇慢节点无感迁走。
 #   [PC v2.1.0 全美去送中自动化闭环接入（对齐手机 v2.1.0/v2.1.1）]
 #   1. rules 顶部增补 PROCESS-NAME,subs-check-pro.exe,直接连接（配合 find-process-mode: strict 防 TUN 回环）；
 #   2. proxy-providers 双源分离：团子机场 增补 exclude-filter: *FilterUS 仅管非美节点，
@@ -214,7 +219,7 @@ dns:
 
 proxy-groups:
   - {name: 订阅拉取, type: select, proxies: [直接连接, 默认代理, 一键智能], icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Download.png}
-  - {name: 美国AI精选组, <<: *BaseSmart, use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/AiDeer.png}
+  - {name: 美国AI精选组, <<: *BaseSmart, sticky: true, use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/AiDeer.png}
   - {name: 手动选择, type: select, include-all: true, empty-fallback: REJECT, filter: *FilterAL, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Server.png}
   - {name: AI专用, type: select, empty-fallback: REJECT, proxies: [美国AI精选组, 美国智能], use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Claude_01.png}
   - {name: Gemini专用, type: select, empty-fallback: REJECT, proxies: [美国AI精选组, 美国智能, 默认代理], use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Gemini_01.png}

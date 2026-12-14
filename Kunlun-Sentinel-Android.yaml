@@ -1,11 +1,16 @@
 # ==============================================================================
-# Kunlun-Sentinel-Android.yaml (v2.1.2)
-# 日期：2026-12-13
+# Kunlun-Sentinel-Android.yaml (v2.1.3)
+# 日期：2026-12-14
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-Android.yaml（后续迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/MihomoSmart-eBPF.yaml (de81c99)
 # 适配环境：红米 K90 Pro Max（Android 16 Root + BoxProxy App 纯核心 eBPF 模式）
-# 适配核心：liuran001/mihomo (alpha-smart-574c6db-ebpf)
+# 适配核心：liuran001/mihomo (alpha-smart-9a6d2e8-ebpf)
 # 核心变更摘要：
+#   [v2.1.3 适配核心 9a6d2e8 Smart 单组 sticky 参数（AI 稳会话，流媒体/日常快迁移）]
+#   1. 仅为 美国AI精选组（服务 Gemini专用 / AI专用 / 人工智能 / 谷歌服务）单独开启 sticky: true
+#      （源码 commit 2556897：保护流式对话与生图长连接不被波动强踢，评分 >= 最优 80% 不乱跳，卡死 10s 仍兜底重连）；
+#   2. 团子招牌主用组（油管视频 / 默认代理 / 下载等）与各地区智能组保持新默认 sticky: false，
+#      配合核心原生 1MB 慢传输自动识别，遇慢节点秒切不粘死。
 #   [v2.1.2 适配 Subs-Check-Pro 模块 v1.0.2 系统级 UID 3003 并清理已卸载 subs-free 残留]
 #   1. ebpf-in.local.exclude-uid 由 [29999] 调整为 [3003]（AID_INET < AID_APP_START 10000，
 #      解决 Android 16 / 澎湃 OS netd eBPF 防火墙静默丢弃非注册 App UID >= 10000 外网直连包的问题）；
@@ -281,7 +286,7 @@ proxy-groups:
 
   - {name: 订阅拉取, type: select, proxies: [直接连接, 默认代理, 一键智能], icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Download.png}
 
-  - {name: 美国AI精选组, <<: *BaseSmart, use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/AiDeer.png}
+  - {name: 美国AI精选组, <<: *BaseSmart, sticky: true, use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/AiDeer.png}
 
   - {name: 手动选择, type: select, include-all: true, empty-fallback: REJECT, filter: *FilterAL, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Server.png}
 
