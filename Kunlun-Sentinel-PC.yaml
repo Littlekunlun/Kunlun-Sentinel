@@ -1,11 +1,16 @@
 # ==============================================================================
-# Kunlun-Sentinel-PC.yaml (PC v2.1.1)
+# Kunlun-Sentinel-PC.yaml (PC v2.1.2)
 # 日期：2026-12-14
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-PC.yaml（后续电脑版迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/tuanzi-pc.yaml (de81c99)
 # 适配环境：Windows 11 25H2 + 裸核脚本 start.bat + Sub-Store (25501) + Subs-Check-Pro (8199)
 # 适配核心：liuran001/mihomo (mihomo-windows-amd64-v3.exe, alpha-smart-9a6d2e8-ebpf)
 # 核心变更摘要：
+#   [PC v2.1.2 全局 BaseSmart 开启 sticky: true，对齐手机 v2.1.4]
+#   1. 将 sticky: true 提升至 BaseSmart 锚点（团子招牌主用组 / 美国AI精选组 / 各地区智能组统一生效），
+#      并移除 美国AI精选组 冗余行内重复键；
+#   2. 实测 9a6d2e8 默认 sticky: false 下并发拨号会在同等延迟节点间 3 秒横跳 20 次并掐断 43 条活跃网页连接
+#      （诱发网页卡死与 Cloudflare 人机验证）；开启 sticky: true 后根除横跳杀连接并同步绕开 Issue #5。
 #   [PC v2.1.1 适配核心 9a6d2e8 Smart 单组 sticky 参数，对齐手机 v2.1.3]
 #   1. 仅为 美国AI精选组（服务 Gemini专用 / AI专用 / 人工智能 / 谷歌服务）单独开启 sticky: true
 #      （源码 commit 2556897：保护 AI 对话与生图长连接不被小幅波动打断，卡死 10s 仍兜底重连）；
@@ -68,7 +73,7 @@
 
 BaseProvider: &BaseProvider {type: http, interval: 3600, proxy: DIRECT, health-check: {enable: true, url: 'https://www.google.com/generate_204', interval: 120, timeout: 3000, lazy: false}, filter: '^(?!.*(群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|USE|USED|TOTAL|EXPIRE|EMAIL|Panel|Channel|Author))'}
 BaseFB: &BaseFB {type: fallback, interval: 200, lazy: true, url: 'https://www.google.com/generate_204'}
-BaseSmart: &BaseSmart {type: smart, url: 'https://www.google.com/generate_204', uselightgbm: true, collectdata: false, sample-rate: 1, prefer-asn: false, tolerance: 50, max-failed-times: 2, empty-fallback: REJECT}
+BaseSmart: &BaseSmart {type: smart, url: 'https://www.google.com/generate_204', uselightgbm: true, collectdata: false, sample-rate: 1, prefer-asn: false, sticky: true, tolerance: 50, max-failed-times: 2, empty-fallback: REJECT}
 
 FilterHK: &FilterHK '^(?=.*(?i)(港|🇭🇰|HK|Hong|HKG))(?!.*(排除1|排除2|5x)).*$'
 FilterSG: &FilterSG '^(?=.*(?i)(坡|🇸🇬|SG|Sing|SIN|XSP))(?!.*(排除1|排除2|5x)).*$'
@@ -219,7 +224,7 @@ dns:
 
 proxy-groups:
   - {name: 订阅拉取, type: select, proxies: [直接连接, 默认代理, 一键智能], icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Download.png}
-  - {name: 美国AI精选组, <<: *BaseSmart, sticky: true, use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/AiDeer.png}
+  - {name: 美国AI精选组, <<: *BaseSmart, use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/AiDeer.png}
   - {name: 手动选择, type: select, include-all: true, empty-fallback: REJECT, filter: *FilterAL, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Server.png}
   - {name: AI专用, type: select, empty-fallback: REJECT, proxies: [美国AI精选组, 美国智能], use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Claude_01.png}
   - {name: Gemini专用, type: select, empty-fallback: REJECT, proxies: [美国AI精选组, 美国智能, 默认代理], use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/Gemini_01.png}
