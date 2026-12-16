@@ -1,11 +1,15 @@
 # ==============================================================================
-# Kunlun-Sentinel-PC.yaml (PC v2.1.3)
+# Kunlun-Sentinel-PC.yaml (PC v2.1.4)
 # 日期：2026-12-16
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-PC.yaml（后续电脑版迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/tuanzi-pc.yaml (de81c99)
 # 适配环境：Windows 11 25H2 + 裸核脚本 start.bat + Sub-Store (25501) + Subs-Check-Pro (8199)
 # 适配核心：liuran001/mihomo (mihomo-windows-amd64-v3.exe, alpha-smart-9a6d2e8-ebpf)
 # 核心变更摘要：
+#   [PC v2.1.4 接入 Smart 原生 policy-priority 软降权，对齐手机 v2.1.6]
+#   1. BaseSmart 新增 policy-priority: 'FLAKY:0.5'（源码 smart.go:1086-1188 核验）：
+#      配合电脑端 notify-mihomo.ps1 24 轮信誉账本，抖动/考察期节点自动带 |FLAKY 标记且 Smart 权重 x0.5，
+#      连续稳过 3 轮自动摘帽恢复；连败 >= 3 轮或 24 轮 >= 6 次关 6h 小黑屋（保底 4 节点熔断不断网）。
 #   [PC v2.1.3 适配 Subs-Check-Pro rename-node: false 保留机场原名，对齐手机 v2.1.5]
 #   1. 升级 团子美区纯净 / FilterUSCleanVIP / FilterUSAI 三条美区过滤正则：
 #      同时兼容 rename-node: false 新格式（|GM-US| / |YT-US| / |YT-USˣ|）与旧格式（|GM| / |YT|），
@@ -79,7 +83,7 @@
 
 BaseProvider: &BaseProvider {type: http, interval: 3600, proxy: DIRECT, health-check: {enable: true, url: 'https://www.google.com/generate_204', interval: 120, timeout: 3000, lazy: false}, filter: '^(?!.*(群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|USE|USED|TOTAL|EXPIRE|EMAIL|Panel|Channel|Author))'}
 BaseFB: &BaseFB {type: fallback, interval: 200, lazy: true, url: 'https://www.google.com/generate_204'}
-BaseSmart: &BaseSmart {type: smart, url: 'https://www.google.com/generate_204', uselightgbm: true, collectdata: false, sample-rate: 1, prefer-asn: false, sticky: true, tolerance: 50, max-failed-times: 2, empty-fallback: REJECT}
+BaseSmart: &BaseSmart {type: smart, url: 'https://www.google.com/generate_204', uselightgbm: true, collectdata: false, sample-rate: 1, prefer-asn: false, sticky: true, policy-priority: 'FLAKY:0.5', tolerance: 50, max-failed-times: 2, empty-fallback: REJECT}
 
 FilterHK: &FilterHK '^(?=.*(?i)(港|🇭🇰|HK|Hong|HKG))(?!.*(排除1|排除2|5x)).*$'
 FilterSG: &FilterSG '^(?=.*(?i)(坡|🇸🇬|SG|Sing|SIN|XSP))(?!.*(排除1|排除2|5x)).*$'

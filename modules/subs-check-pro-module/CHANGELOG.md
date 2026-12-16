@@ -1,5 +1,12 @@
 # Subs-Check-Pro Module Changelog
 
+## v1.0.5 (2026-12-16)
+- **新增「24 轮节点信誉账本 + 6h 小黑屋隔离 + Smart 软降权」双层闭环**（纯 POSIX `sh` 实现，零额外进程与 `/data/adb` 依赖，账本保存于 `/data/local/subs-check-pro/output/stats/reputation.tsv`）：
+  - **🟡 抖动降权**：24 轮内累计失败/送中 `>= 2` 次自动在 `|US招牌` 前追加 `|FLAKY`，配合 `Kunlun-Sentinel-Android.yaml` `v2.1.6` 原生 `policy-priority: 'FLAKY:0.5'` 权重减半，连续稳过 3 轮自动洗白恢复；
+  - **🔴 6h 小黑屋**：连续失败/送中 `>= 3` 轮或 24 轮累计 `>= 6` 次自动从 `all.yaml` 原子剔除隔离 6 小时，到期自动进入考察期（`|FLAKY`）；
+  - **🛡️ 保底 4 节点熔断**：若剔除小黑屋后可用纯净节点少于 **4 个**，自动暂停小黑屋剔除（降权保留兜底），绝不因机场大面积波动断网；
+  - 7 天未出现的失效旧节点自动清理出账本；兼容旧版 `rename-node: true` 时自动安全跳过不误写。
+
 ## v1.0.4 (2026-12-16)
 - **保留机场原始节点名（`rename-node: false`），保 Mihomo Smart 打分永久不串台**：
   - 经上游源码 `check.go:290` / `rename.go:56-61` 核验，开启 `rename-node: true` 后每小时乱序并发测速会清零计数器并重新分配 `US_1/US_2...`，导致同一名字跨小时对应不同物理服务器、污染 Smart `cache.db` 历史画像并使手动锁定暗中换机；

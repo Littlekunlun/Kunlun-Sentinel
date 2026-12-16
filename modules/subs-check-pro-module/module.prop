@@ -1,7 +1,7 @@
 id=subs_check_pro
 name=Subs-Check-Pro (Kunlun-Sentinel)
-version=v1.0.4
-versionCode=10004
+version=v1.0.5
+versionCode=10005
 author=Littlekunlun (Core: sinspired/subs-check-pro v3.6.4)
-description=Android 16 Root 系统级守护模块（UID 3003 / GID 3003 AID_INET），保留机场原名检测美区送中与 Gemini 解锁（保 Mihomo Smart 打分不串台），测完 1 秒自动回调热刷新 BoxProxy/Mihomo。WebUI: http://127.0.0.1:8199/admin
+description=Android 16 Root 系统级守护模块（UID 3003 / GID 3003 AID_INET），内置 24 轮节点信誉账本 + 6h 小黑屋隔离 + Smart FLAKY 软降权（保底 4 节点熔断），测完 1 秒自动回调热刷新 BoxProxy/Mihomo。WebUI: http://127.0.0.1:8199/admin
 updateJson=https://gh-proxy.org/https://raw.githubusercontent.com/Littlekunlun/Kunlun-Sentinel/main/modules/subs-check-pro-module/update.json
