@@ -1,11 +1,17 @@
 # ==============================================================================
-# Kunlun-Sentinel-PC.yaml (PC v2.1.2)
-# 日期：2026-12-14
+# Kunlun-Sentinel-PC.yaml (PC v2.1.3)
+# 日期：2026-12-16
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-PC.yaml（后续电脑版迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/tuanzi-pc.yaml (de81c99)
 # 适配环境：Windows 11 25H2 + 裸核脚本 start.bat + Sub-Store (25501) + Subs-Check-Pro (8199)
 # 适配核心：liuran001/mihomo (mihomo-windows-amd64-v3.exe, alpha-smart-9a6d2e8-ebpf)
 # 核心变更摘要：
+#   [PC v2.1.3 适配 Subs-Check-Pro rename-node: false 保留机场原名，对齐手机 v2.1.5]
+#   1. 升级 团子美区纯净 / FilterUSCleanVIP / FilterUSAI 三条美区过滤正则：
+#      同时兼容 rename-node: false 新格式（|GM-US| / |YT-US| / |YT-USˣ|）与旧格式（|GM| / |YT|），
+#      并统一用 (?!.*\|YT-CN) 严格剔除全部送中（含 |YT-CNˣ|）与非美区漂移节点；
+#   2. 配套 PC 启动器与本地 Subs-Check-Pro 配置同步切为 rename-node: false，确保节点名永久绑定同一物理服务器，
+#      Mihomo Smart cache.db 历史评分与手动锁定跨小时刷新绝不串台。
 #   [PC v2.1.2 全局 BaseSmart 开启 sticky: true，对齐手机 v2.1.4]
 #   1. 将 sticky: true 提升至 BaseSmart 锚点（团子招牌主用组 / 美国AI精选组 / 各地区智能组统一生效），
 #      并移除 美国AI精选组 冗余行内重复键；
@@ -85,8 +91,9 @@ FilterEU: &FilterEU '^(?=.*(?i)(奥地利|比利时|保加利亚|克罗地亚|�
 FilterOT: &FilterOT '^(?!.*(?i)(DIRECT|直接连接|美|港|坡|台|韩|(?<!尼)日(?!利)|新加坡|狮城|南朝鲜|首尔|奥地利|比利时|保加利亚|克罗地亚|塞尔维亚|捷克|丹麦|爱沙尼亚|芬兰|法国|德国|希腊|匈牙利|爱尔兰|意大利|拉脱维亚|立陶宛|卢森堡|马耳他|荷兰|波兰|葡萄牙|罗马尼亚|斯洛伐克|斯洛文尼亚|西班牙|瑞士|瑞典|挪威|冰岛|(?<!精)英国|伦敦|🇭🇰|🇹🇼|🇸🇬|🇯🇵|🇰🇷|🇺🇸|🇬🇧|🇦🇹|🇧🇪|🇨🇿|🇩🇰|🇫🇮|🇫🇷|🇩🇪|🇮🇪|🇮🇹|🇱🇹|🇱🇺|🇳🇱|🇵🇱|🇸🇪|🇨🇭|🇪🇸|🇳🇴|HK|TW|SG|JP|KR|US|GB|(?<![a-z])UK(?![a-z])|CDG|FRA|AMS|MAD|BCN|FCO|MUC|BRU|HKG|TPE|TSA|KHH|SIN|XSP|NRT|HND|KIX|CTS|FUK|JFK|LAX|ORD|ATL|DFW|SFO|MIA|SEA|IAD|LHR|LGW|ZRH|VIE|WAW|ARN|HEL|DUB|CPH|OSL|PRG|BUD|ATH|LIS))'
 FilterAL: &FilterAL '^(?!.*(DIRECT|直接连接|群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|USE|USED|TOTAL|EXPIRE|EMAIL|Panel|Channel|Author))'
 # 原 FilterUSION（美国 ION/超级节点/DV）已前置至本地 Sub-Store US-VIP 组合订阅并由 Subs-Check-Pro 追加 #US招牌 标记
-FilterUSCleanVIP: &FilterUSCleanVIP '^(?=.*\|(?:GM|YT)\|)(?=.*\|US招牌$)(?!.*\|YT-CN\|).*$'
-FilterUSAI: &FilterUSAI '^(?=.*\|GM\|)(?=.*\|US招牌$)(?!.*\|YT-CN\|).*$'
+# 同时兼容 rename-node: false（|GM-US|/|YT-US|/|YT-USˣ|）与旧版（|GM|/|YT|），严格剔除 |YT-CN（含 |YT-CNˣ|）及非美漂移
+FilterUSCleanVIP: &FilterUSCleanVIP '^(?=.*\|(?:GM|YT)(?:-US)?[ˣ]?\|)(?=.*\|US招牌$)(?!.*\|YT-CN).*$'
+FilterUSAI: &FilterUSAI '^(?=.*\|GM(?:-US)?\|)(?=.*\|US招牌$)(?!.*\|YT-CN).*$'
 
 SelectFB: &SelectFB {type: select, proxies: [团子招牌主用组, 一键智能, 故障转移, 香港智能, 狮城智能, 日本智能, 韩国智能, 美国智能, 台湾智能, 欧洲智能, 冷门自选, 手动选择, 直接连接]}
 SelectPY: &SelectPY {type: select, proxies: [默认代理, 团子招牌主用组, 一键智能, 故障转移, 香港智能, 狮城智能, 日本智能, 韩国智能, 美国智能, 台湾智能, 欧洲智能, 冷门自选, 手动选择, 直接连接]}
@@ -96,7 +103,7 @@ SelectUS: &SelectUS {type: select, proxies: [美国智能, 默认代理, 故障�
 
 proxy-providers:
   团子机场: {<<: *BaseProvider, url: 'http://127.0.0.1:25501/KunlunEmpyrean/download/%E5%9B%A2%E5%AD%90', exclude-filter: *FilterUS, override: {additional-prefix: '[团子] '}}
-  团子美区纯净: {<<: *BaseProvider, url: 'http://127.0.0.1:8199/sub/KunlunAI/all.yaml', filter: '^(?=.*\|(?:GM|YT)\|)(?!.*\|YT-CN\|).*$', override: {additional-prefix: '[美净] '}}
+  团子美区纯净: {<<: *BaseProvider, url: 'http://127.0.0.1:8199/sub/KunlunAI/all.yaml', filter: '^(?=.*\|(?:GM|YT)(?:-US)?[ˣ]?\|)(?!.*\|YT-CN).*$', override: {additional-prefix: '[美净] '}}
 
 global-ua: "clash.meta"
 mode: rule

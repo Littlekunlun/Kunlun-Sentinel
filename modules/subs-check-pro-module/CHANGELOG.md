@@ -1,5 +1,11 @@
 # Subs-Check-Pro Module Changelog
 
+## v1.0.4 (2026-12-16)
+- **保留机场原始节点名（`rename-node: false`），保 Mihomo Smart 打分永久不串台**：
+  - 经上游源码 `check.go:290` / `rename.go:56-61` 核验，开启 `rename-node: true` 后每小时乱序并发测速会清零计数器并重新分配 `US_1/US_2...`，导致同一名字跨小时对应不同物理服务器、污染 Smart `cache.db` 历史画像并使手动锁定暗中换机；
+  - 默认配置切换为 `rename-node: false`（覆盖升级时自动将已有配置里的 `rename-node: true` 无损迁移为 `false`），永久保留机场原名并输出 `|GM-US|YT-US|US招牌` 格式（配套 `Kunlun-Sentinel-Android.yaml` `v2.1.5`）；
+- **内置核心升级至官方 `sinspired/subs-check-pro v3.6.4`**（`Linux_aarch64` 静态二进制，SHA256 校验通过）。
+
 ## v1.0.3 (2026-12-13)
 - **新增「测完 1 秒自动热刷新 BoxProxy / Mihomo」回调机制**：内置 `/data/local/subs-check-pro/scripts/notify_mihomo.sh` 并接入 `subs-check-pro` 原生 `callback-script`；每次检测完成落盘 `all.yaml` 且 `SUCCESS_COUNT > 0` 时，自动清除继承的代理环境变量并通过本机 Mihomo REST API（`PUT 127.0.0.1:9090/providers/proxies/团子美区纯净`）秒级热重载，不重启核心、不断连接；若某次异常测出 `0` 节点则自动跳过不误刷
 - 覆盖升级时保留用户现有 `config.yaml`，并在未设置 `callback-script` 时自动追加，无需手动改配置

@@ -45,8 +45,8 @@ share-password: 'KunlunAI'
 # 留空关闭内置 Sub-Store（避免与手机已装的 Sub-Store-Module 冲突）
 sub-store-port: ''
 
-# 开启重命名 + Gemini / YouTube 送中检测
-rename-node: true
+# 保留机场原名（不重编号 US_1/US_2，保 Mihomo Smart 历史打分不串台）+ Gemini / YouTube 送中检测
+rename-node: false
 enhanced-tag: false
 media-check: true
 media-check-timeout: 8

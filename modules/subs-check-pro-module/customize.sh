@@ -73,6 +73,10 @@ if [ -f "${MODPATH}/config/config.yaml" ]; then
       printf "\n# 每次检测完成并落盘 all.yaml 后，1 秒内热刷新本机 Mihomo/BoxProxy 的 团子美区纯净 Provider\ncallback-script: '/data/local/subs-check-pro/scripts/notify_mihomo.sh'\n" >> "${DATA_DIR}/config/config.yaml"
       ui_print "  [OK] 已自动为现有配置追加 callback-script（测完 1 秒热刷新 BoxProxy）"
     fi
+    if grep -Eq '^[[:space:]]*rename-node:[[:space:]]*true([[:space:]]|#|$)' "${DATA_DIR}/config/config.yaml" 2>/dev/null; then
+      sed -i -E 's|^([[:space:]]*rename-node:[[:space:]]*)true|\1false|' "${DATA_DIR}/config/config.yaml" 2>/dev/null || true
+      ui_print "  [OK] 已将 rename-node 切换为 false（保留机场原名，保 Smart 历史打分不串台）"
+    fi
     ui_print "  （新版默认模板已另存为 config.yaml.default 供参考）"
   fi
   rm -rf "${MODPATH}/config"
