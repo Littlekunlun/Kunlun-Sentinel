@@ -1,11 +1,11 @@
 #!/system/bin/sh
 
-# Subs-Check-Pro 检测完成回调脚本：
-# 1) 节点信誉账本 + 小黑屋隔离 + Smart FLAKY 软降权引擎（纯 POSIX sh，零 /data/adb 依赖）
-# 2) 1 秒内热刷新本机 Mihomo/BoxProxy 的「团子美区纯净」Provider
-# 由 subs-check-pro (UID 3003 / GID 3003) 自动调用
+# Subs-Check-Pro 检测完成回调脚本（Android 16 原生 /system/bin/awk 单次高速引擎，< 0.1s）
+# 1) 24 轮信誉账本 + 阶梯小黑屋(6h->24h->72h) + 在狱失败叠加(+6h, 封顶7天) + FLAKY x0.5 + 4节点保底熔断
+# 2) 记录独立战绩日志 /data/local/subs-check-pro/logs/reputation.log（保留最近 200 行）
+# 3) 1 秒内热刷新本机 Mihomo/BoxProxy 的「团子美区纯净」Provider
+# 由 subs-check-pro (UID 3003 / GID 3003) 自动调用，零 /data/adb 依赖
 
-# 清除 subs-check-pro 进程继承的代理环境变量，防止回环请求 127.0.0.1:9090 绕道 :7890
 unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy NO_PROXY no_proxy
 
 COUNT="${SUCCESS_COUNT:-0}"
@@ -18,422 +18,416 @@ if [ "$COUNT" -le 0 ]; then
   exit 0
 fi
 
-# ==============================================================================
-# 信誉账本与小黑屋引擎（与 PC 端完全对称）
-# 24 轮滑窗 | 失败>=2 -> FLAKY (Smart x0.5) | 连败>=3 或 24轮>=6 -> BAN 6h
-# 连续稳过 3 轮 -> 洗白 OK | 纯净节点 < 4 -> 安全熔断暂停小黑屋（绝不断网）
-# ==============================================================================
-WINDOW_SIZE=24
-FLAKY_WINDOW_FAILS=2
-BAN_CONSEC_FAILS=3
-BAN_WINDOW_FAILS=6
-BAN_SECONDS=21600
-REHAB_CONSEC_PASSES=3
-MIN_SAFE_NODES=4
-PRUNE_ABSENT_SEC=604800
-
 ALL_YAML="${REPUTATION_ALL_YAML:-/data/local/subs-check-pro/output/sub/all.yaml}"
 LEDGER="${REPUTATION_LEDGER:-/data/local/subs-check-pro/output/stats/reputation.tsv}"
-TMP_BASE="${REPUTATION_TMP_DIR:-/data/local/subs-check-pro/tmp}"
+REP_LOG="${REPUTATION_LOG:-/data/local/subs-check-pro/logs/reputation.log}"
 NOW_EPOCH="${REPUTATION_NOW_EPOCH:-$(date +%s 2>/dev/null || echo 0)}"
-TAB=$(printf '\t')
+NOW_TS="${REPUTATION_NOW_TS:-$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "$NOW_EPOCH")}"
 
-trim_ws() {
-  _v="$1"
-  while [ "${_v# }" != "$_v" ]; do _v="${_v# }"; done
-  while [ "${_v% }" != "$_v" ]; do _v="${_v% }"; done
-  printf '%s' "$_v"
-}
+AWK_BIN=""
+if [ -x /system/bin/awk ]; then
+  AWK_BIN="/system/bin/awk"
+elif command -v awk >/dev/null 2>&1; then
+  AWK_BIN=$(command -v awk)
+fi
 
-get_base_name() {
-  _s="$1"
-  case "$_s" in
-    *"|US招牌") _s="${_s%|US招牌}" ;;
-    *"|US普通") _s="${_s%|US普通}" ;;
-  esac
-  while :; do
-    case "$_s" in
-      *"|"*)
-        _tail="${_s##*|}"
-        case "$_tail" in
-          GM*|YT*|FLAKY) _s="${_s%|*}" ;;
-          *) break ;;
-        esac
-        ;;
-      *) break ;;
-    esac
-  done
-  trim_ws "$_s"
-}
+run_reputation_awk() {
+  [ -f "$ALL_YAML" ] || return 0
+  if [ -z "$AWK_BIN" ]; then
+    echo "[reputation] WARN: awk not found, skipping reputation pass"
+    return 0
+  fi
 
-is_legacy_numbered() {
-  _bn="$1"
-  _bn="${_bn#🇺🇸}"
-  case "$_bn" in
-    US_[0-9]*)
-      _num="${_bn#US_}"
-      case "$_num" in
-        ''|*[!0-9]*) return 1 ;;
-        *) return 0 ;;
-      esac
+  mkdir -p "$(dirname "$LEDGER")" "$(dirname "$REP_LOG")" 2>/dev/null || return 0
+  OUT_YAML="${ALL_YAML}.tmp.$$"
+  OUT_TSV="${LEDGER}.tmp.$$"
+  OUT_SUM="${ALL_YAML}.sum.$$"
+
+  "$AWK_BIN" \
+    -v now="$NOW_EPOCH" \
+    -v ts="$NOW_TS" \
+    -v out_yaml="$OUT_YAML" \
+    -v out_tsv="$OUT_TSV" \
+    -v out_sum="$OUT_SUM" \
+    -v ledger_file="$LEDGER" \
+    '
+    function trim(s) {
+      sub(/^[ \t\r\n]+/, "", s)
+      sub(/[ \t\r\n]+$/, "", s)
+      return s
+    }
+    function strike_dur(st) {
+      if (st <= 1) return 21600
+      if (st == 2) return 86400
+      return 259200
+    }
+    function get_base(fn,    s, idx, p, tail) {
+      s = trim(fn)
+      sub(/\|(US招牌|US普通)$/, "", s)
+      while (1) {
+        idx = 0
+        for (p = length(s); p >= 1; p--) {
+          if (substr(s, p, 1) == "|") { idx = p; break }
+        }
+        if (idx == 0) break
+        tail = substr(s, idx + 1)
+        if (tail ~ /^(GM|YT|FLAKY)/) {
+          s = substr(s, 1, idx - 1)
+        } else {
+          break
+        }
+      }
+      return trim(s)
+    }
+    function is_legacy(bn,    s) {
+      s = bn
+      sub(/^🇺🇸/, "", s)
+      return (s ~ /^US_[0-9]+$/)
+    }
+    function is_clean(fn,    w) {
+      if (index(fn, "|YT-CN") > 0) return 0
+      w = "|" fn "|"
+      if (index(w, "|GM|") > 0 || index(w, "|GM-US|") > 0) return 1
+      if (index(w, "|YT|") > 0 || index(w, "|YT-US|") > 0) return 1
+      if (index(w, "|YTˣ|") > 0 || index(w, "|YT-USˣ|") > 0) return 1
+      return 0
+    }
+    function add_flaky(fn,    w) {
+      w = "|" fn "|"
+      if (index(w, "|FLAKY|") > 0) return fn
+      if (fn ~ /\|US招牌$/) {
+        sub(/\|US招牌$/, "|FLAKY|US招牌", fn)
+        return fn
+      }
+      if (fn ~ /\|US普通$/) {
+        sub(/\|US普通$/, "|FLAKY|US普通", fn)
+        return fn
+      }
+      return fn "|FLAKY"
+    }
+    function count_zeros(h,    i, c) {
+      c = 0
+      for (i = 1; i <= length(h); i++) {
+        if (substr(h, i, 1) == "0") c++
+      }
+      return c
+    }
+    BEGIN {
+      WINDOW = 24
+      FLAKY_FAILS = 2
+      BAN_CONSEC = 2
+      BAN_WINDOW = 4
+      STACK_SEC = 21600
+      MAX_BAN = 604800
+      REHAB_PASS = 5
+      MIN_SAFE = 4
+      PRUNE_SEC = 604800
+
+      hdr_n = 0
+      blk_n = 0
+      in_blk = 0
+      legacy_cnt = 0
+
+      # Load existing ledger if present (supports 7-col v1 and 8-col v2)
+      old_n = 0
+      while ((getline line < ledger_file) > 0) {
+        sub(/\r$/, "", line)
+        if (line == "" || substr(line, 1, 1) == "#" || index(line, "base_name\t") == 1) continue
+        nc = split(line, cols, "\t")
+        if (nc >= 7) {
+          k = cols[1]
+          if (!(k in old_has)) {
+            old_has[k] = 1
+            old_order[++old_n] = k
+          }
+          old_hist[k] = cols[2]
+          old_cf[k]   = cols[3] + 0
+          old_cp[k]   = cols[4] + 0
+          old_st[k]   = cols[5]
+          old_qu[k]   = cols[6] + 0
+          old_ls[k]   = cols[7] + 0
+          if (nc >= 8 && cols[8] ~ /^[0-9]+$/) {
+            old_sk[k] = cols[8] + 0
+          } else {
+            old_sk[k] = (cols[5] == "BAN") ? 1 : 0
+          }
+        }
+      }
+      close(ledger_file)
+    }
+    {
+      sub(/\r$/, "", $0)
+      if ($0 ~ /^- /) {
+        blk_n++
+        in_blk = 1
+        blk_len[blk_n] = 1
+        blk_lines[blk_n, 1] = $0
+        blk_nidx[blk_n] = 0
+        blk_fn[blk_n] = ""
+        blk_bn[blk_n] = ""
+        blk_q[blk_n] = ""
+        blk_pre[blk_n] = ""
+        blk_cl[blk_n] = 0
+        blk_ytcn[blk_n] = 0
+      } else if (!in_blk) {
+        hdr[++hdr_n] = $0
+        next
+      } else {
+        blk_len[blk_n]++
+        blk_lines[blk_n, blk_len[blk_n]] = $0
+      }
+
+      if (blk_nidx[blk_n] == 0 && $0 ~ /^(-[ \t]+|[ \t]+)name:[ \t]*/) {
+        pos = index($0, "name:")
+        pre = substr($0, 1, pos + 4) " "
+        raw = trim(substr($0, pos + 5))
+        q = ""
+        if (length(raw) >= 2 && substr(raw, 1, 1) == "\047" && substr(raw, length(raw), 1) == "\047") {
+          q = "\047"
+          raw = substr(raw, 2, length(raw) - 2)
+        } else if (length(raw) >= 2 && substr(raw, 1, 1) == "\"" && substr(raw, length(raw), 1) == "\"") {
+          q = "\""
+          raw = substr(raw, 2, length(raw) - 2)
+        }
+        blk_nidx[blk_n] = blk_len[blk_n]
+        blk_pre[blk_n] = pre
+        blk_q[blk_n] = q
+        blk_fn[blk_n] = raw
+        bn = get_base(raw)
+        blk_bn[blk_n] = bn
+        if (is_legacy(bn)) legacy_cnt++
+        ytcn = (index(raw, "|YT-CN") > 0) ? 1 : 0
+        cl = is_clean(raw)
+        blk_ytcn[blk_n] = ytcn
+        blk_cl[blk_n] = cl
+        if (bn != "") {
+          if (!(bn in seen_has)) {
+            seen_has[bn] = 1
+            seen_order[++seen_n] = bn
+            seen_clean[bn] = cl
+          } else if (cl == 1) {
+            seen_clean[bn] = 1
+          }
+          if (ytcn == 1) seen_ytcn[bn] = 1
+        }
+      }
+    }
+    END {
+      if (blk_n <= 0) {
+        print "SKIP_EMPTY" > out_sum
+        close(out_sum)
+        exit 0
+      }
+      if (legacy_cnt * 2 >= blk_n) {
+        printf("SKIP_LEGACY %d %d\n", legacy_cnt, blk_n) > out_sum
+        close(out_sum)
+        exit 0
+      }
+
+      # Combined key order
+      all_n = 0
+      for (i = 1; i <= seen_n; i++) {
+        k = seen_order[i]
+        all_keys[++all_n] = k
+        all_seen_set[k] = 1
+      }
+      for (i = 1; i <= old_n; i++) {
+        k = old_order[i]
+        if (!(k in all_seen_set)) {
+          all_keys[++all_n] = k
+        }
+      }
+
+      out_k_n = 0
+      jail_str = ""
+      jail_cnt = 0
+
+      for (i = 1; i <= all_n; i++) {
+        k = all_keys[i]
+        present = (k in seen_has) ? 1 : 0
+        passed  = present ? seen_clean[k] : 0
+        ytcn    = (k in seen_ytcn) ? 1 : 0
+
+        if (k in old_has) {
+          hist = old_hist[k]
+          cf   = old_cf[k]
+          cp   = old_cp[k]
+          st   = old_st[k]
+          qu   = old_qu[k]
+          ls   = old_ls[k]
+          sk   = old_sk[k]
+        } else {
+          hist = ""
+          cf = 0; cp = 0; st = "OK"; qu = 0; ls = now; sk = 0
+        }
+
+        if (present) {
+          ls = now
+        } else if ((now - ls) > PRUNE_SEC && now >= qu) {
+          continue
+        }
+
+        hist = hist (passed ? "1" : "0")
+        if (length(hist) > WINDOW) hist = substr(hist, length(hist) - WINDOW + 1)
+        fails = count_zeros(hist)
+
+        if (passed) {
+          cf = 0
+          cp++
+        } else {
+          cp = 0
+          cf++
+        }
+
+        if (st == "BAN") {
+          if (now < qu) {
+            if (!passed) {
+              stacked = qu + STACK_SEC
+              cap = now + MAX_BAN
+              if (stacked > cap) stacked = cap
+              qu = stacked
+              rem = qu - now
+              if (rem >= 259200 && sk < 3) sk = 3
+              else if (rem >= 86400 && sk < 2) sk = 2
+            }
+          } else {
+            if (passed) {
+              st = "FLAKY"
+              qu = 0
+              cp = 1
+            } else {
+              sk++
+              qu = now + strike_dur(sk)
+            }
+          }
+        } else {
+          if (cf >= BAN_CONSEC || (fails >= BAN_WINDOW && !passed)) {
+            sk++
+            st = "BAN"
+            qu = now + strike_dur(sk)
+          } else if (st == "FLAKY") {
+            if (cp >= REHAB_PASS && fails < BAN_WINDOW) {
+              st = "OK"
+              sk = 0
+            }
+          } else {
+            if (!passed && (ytcn || fails >= FLAKY_FAILS)) {
+              st = "FLAKY"
+            }
+          }
+        }
+
+        new_st[k] = st
+        out_k_order[++out_k_n] = k
+        out_hist[k] = hist; out_cf[k] = cf; out_cp[k] = cp
+        out_st[k] = st; out_qu[k] = qu; out_ls[k] = ls; out_sk[k] = sk
+
+        if (st == "BAN") {
+          jail_cnt++
+          rem_h = (qu > now) ? (qu - now) / 3600.0 : 0.0
+          item = sprintf("%s(s%d,%.1fh)", k, sk, rem_h)
+          jail_str = (jail_str == "") ? item : (jail_str ", " item)
+        }
+      }
+
+      # Safety circuit breaker (MIN_SAFE = 4)
+      total_clean = 0
+      kept_clean = 0
+      for (b = 1; b <= blk_n; b++) {
+        if (blk_cl[b]) {
+          total_clean++
+          bst = (blk_bn[b] != "" && (blk_bn[b] in new_st)) ? new_st[blk_bn[b]] : "OK"
+          if (bst != "BAN") kept_clean++
+        }
+      }
+      bypass = (kept_clean < MIN_SAFE) ? 1 : 0
+
+      # Write out_yaml
+      for (i = 1; i <= hdr_n; i++) print hdr[i] > out_yaml
+      c_ok = 0; c_flaky = 0; c_ban = 0; written = 0
+      for (b = 1; b <= blk_n; b++) {
+        bst = (blk_bn[b] != "" && (blk_bn[b] in new_st)) ? new_st[blk_bn[b]] : "OK"
+        if (bst == "BAN" && !bypass) {
+          c_ban++
+          continue
+        }
+        if (bst == "FLAKY" || (bst == "BAN" && bypass)) {
+          c_flaky++
+          tagged = add_flaky(blk_fn[b])
+          for (j = 1; j <= blk_len[b]; j++) {
+            if (j == blk_nidx[b] && blk_fn[b] != "") {
+              printf("%s%s%s%s\n", blk_pre[b], blk_q[b], tagged, blk_q[b]) > out_yaml
+            } else {
+              print blk_lines[b, j] > out_yaml
+            }
+          }
+        } else {
+          c_ok++
+          for (j = 1; j <= blk_len[b]; j++) print blk_lines[b, j] > out_yaml
+        }
+        written++
+      }
+      close(out_yaml)
+
+      # Write out_tsv
+      printf("base_name\thistory24\tconsec_fail\tconsec_pass\tstatus\tquarantine_until\tlast_seen\tstrikes\n") > out_tsv
+      for (i = 1; i <= out_k_n; i++) {
+        k = out_k_order[i]
+        printf("%s\t%s\t%d\t%d\t%s\t%d\t%d\t%d\n", k, out_hist[k], out_cf[k], out_cp[k], out_st[k], out_qu[k], out_ls[k], out_sk[k]) > out_tsv
+      }
+      close(out_tsv)
+
+      if (jail_str == "") jail_str = "none"
+      bstr = bypass ? "true" : "false"
+      printf("OK %d [%s] total=%d clean=%d ok=%d flaky=%d banned=%d jailed_all=%d bypass=%s | jail: %s\n",
+             written, ts, blk_n, total_clean, c_ok, c_flaky, c_ban, jail_cnt, bstr, jail_str) > out_sum
+      close(out_sum)
+    }
+    ' "$ALL_YAML" || {
+      rm -f "$OUT_YAML" "$OUT_TSV" "$OUT_SUM"
+      echo "[reputation] WARN: awk pass failed, kept original all.yaml"
+      return 0
+    }
+
+  if [ ! -f "$OUT_SUM" ]; then
+    rm -f "$OUT_YAML" "$OUT_TSV"
+    return 0
+  fi
+
+  SUM_LINE=$(cat "$OUT_SUM")
+  rm -f "$OUT_SUM"
+
+  case "$SUM_LINE" in
+    SKIP_LEGACY*)
+      rm -f "$OUT_YAML" "$OUT_TSV"
+      echo "[reputation] Detected legacy numbered nodes, skipping ledger until rename-node: false"
+      return 0
+      ;;
+    SKIP_EMPTY*)
+      rm -f "$OUT_YAML" "$OUT_TSV"
+      return 0
+      ;;
+    OK\ *)
+      WRITTEN_CNT=$(printf '%s' "$SUM_LINE" | "$AWK_BIN" '{print $2}')
+      MSG_BODY="${SUM_LINE#OK ${WRITTEN_CNT} }"
+      if [ "${WRITTEN_CNT:-0}" -gt 0 ] && [ -f "$OUT_YAML" ]; then
+        mv -f "$OUT_YAML" "$ALL_YAML"
+      else
+        rm -f "$OUT_YAML"
+      fi
+      [ -f "$OUT_TSV" ] && mv -f "$OUT_TSV" "$LEDGER"
+
+      echo "[reputation] ${MSG_BODY}"
+      # Append capped reputation.log (max 200 lines)
+      printf '%s\n' "$MSG_BODY" >> "$REP_LOG"
+      if [ -f "$REP_LOG" ]; then
+        tail -n 200 "$REP_LOG" > "${REP_LOG}.tmp.$$" 2>/dev/null && mv -f "${REP_LOG}.tmp.$$" "$REP_LOG"
+      fi
       ;;
   esac
-  return 1
 }
 
-is_clean_name() {
-  _fn="$1"
-  case "$_fn" in
-    *"|YT-CN"*) return 1 ;;
-  esac
-  case "|${_fn}|" in
-    *"|GM|"*) return 0 ;;
-    *"|GM-US|"*) return 0 ;;
-    *"|YT|"*) return 0 ;;
-    *"|YTˣ|"*) return 0 ;;
-    *"|YT-US|"*) return 0 ;;
-    *"|YT-USˣ|"*) return 0 ;;
-  esac
-  return 1
-}
-
-add_flaky_tag() {
-  _fn="$1"
-  case "|${_fn}|" in
-    *"|FLAKY|"*) printf '%s' "$_fn"; return ;;
-  esac
-  case "$_fn" in
-    *"|US招牌") printf '%s|FLAKY|US招牌' "${_fn%|US招牌}" ;;
-    *"|US普通") printf '%s|FLAKY|US普通' "${_fn%|US普通}" ;;
-    *) printf '%s|FLAKY' "$_fn" ;;
-  esac
-}
-
-count_zeros() {
-  _h="$1"
-  _c=0
-  while [ -n "$_h" ]; do
-    _ch="${_h%"${_h#?}"}"
-    [ "$_ch" = "0" ] && _c=$((_c + 1))
-    _h="${_h#?}"
-  done
-  printf '%s' "$_c"
-}
-
-trim_window() {
-  _h="$1"
-  while [ "${#_h}" -gt "$WINDOW_SIZE" ]; do
-    _h="${_h#?}"
-  done
-  printf '%s' "$_h"
-}
-
-lookup_tab_val() {
-  # $1=file $2=key -> echoes remaining fields after first TAB
-  _f="$1"
-  _k="$2"
-  [ -f "$_f" ] || return 1
-  while IFS="$TAB" read -r _lk _rest; do
-    if [ "$_lk" = "$_k" ]; then
-      printf '%s' "$_rest"
-      return 0
-    fi
-  done < "$_f"
-  return 1
-}
-
-run_reputation_pass() {
-  [ -f "$ALL_YAML" ] || return 0
-  mkdir -p "$TMP_BASE" "$(dirname "$LEDGER")" 2>/dev/null || return 0
-
-  WORK="${TMP_BASE}/rep_$$"
-  rm -rf "$WORK" 2>/dev/null
-  mkdir -p "$WORK" || return 0
-
-  HEADER_FILE="${WORK}/header.yaml"
-  META_FILE="${WORK}/blocks.tsv"
-  SEEN_FILE="${WORK}/seen.tsv"
-  NEXT_LEDGER="${WORK}/next_ledger.tsv"
-  STATUS_FILE="${WORK}/status.tsv"
-  OUT_YAML="${WORK}/all.yaml.tmp"
-
-  : > "$HEADER_FILE"
-  : > "$META_FILE"
-  : > "$SEEN_FILE"
-
-  # Pass 1: Split all.yaml into header + numbered block files & extract block names
-  BLK_IDX=0
-  IN_BLK=0
-  CUR_BLK=""
-  LEGACY_CNT=0
-  LINE_NO=0
-
-  flush_block_meta() {
-    [ "$IN_BLK" -eq 1 ] || return 0
-    _fn=""
-    _bn=""
-    _clean=0
-    if [ -n "$CUR_FULLNAME" ]; then
-      _fn="$CUR_FULLNAME"
-      _bn=$(get_base_name "$_fn")
-      if is_legacy_numbered "$_bn"; then
-        LEGACY_CNT=$((LEGACY_CNT + 1))
-      fi
-      if is_clean_name "$_fn"; then
-        _clean=1
-      fi
-    fi
-    _out_bn="$_bn"; [ -n "$_out_bn" ] || _out_bn="-"
-    _out_fn="$_fn"; [ -n "$_out_fn" ] || _out_fn="-"
-    _out_q="$CUR_QUOTE"; [ -n "$_out_q" ] || _out_q="N"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$BLK_IDX" "$_out_bn" "$_clean" "$CUR_NAME_LINE" "$_out_q" "$_out_fn" >> "$META_FILE"
-    if [ -n "$_bn" ]; then
-      printf '%s\t%s\n' "$_bn" "$_clean" >> "$SEEN_FILE"
-    fi
-  }
-
-  while IFS= read -r line || [ -n "$line" ]; do
-    # Strip trailing CR if any
-    line="${line%$(printf '\r')}"
-    case "$line" in
-      "- "*)
-        flush_block_meta
-        BLK_IDX=$((BLK_IDX + 1))
-        IN_BLK=1
-        LINE_NO=1
-        CUR_BLK="${WORK}/blk_${BLK_IDX}.yaml"
-        CUR_FULLNAME=""
-        CUR_NAME_LINE=0
-        CUR_QUOTE=""
-        printf '%s\n' "$line" > "$CUR_BLK"
-        ;;
-      *)
-        if [ "$IN_BLK" -eq 0 ]; then
-          printf '%s\n' "$line" >> "$HEADER_FILE"
-          continue
-        fi
-        LINE_NO=$((LINE_NO + 1))
-        printf '%s\n' "$line" >> "$CUR_BLK"
-        ;;
-    esac
-
-    # Detect name: line inside current block
-    if [ "$CUR_NAME_LINE" -eq 0 ]; then
-      case "$line" in
-        "- name:"*|"  name:"*|"    name:"*)
-          _raw="${line#*name:}"
-          _raw=$(trim_ws "$_raw")
-          _q="N"
-          case "$_raw" in
-            "'"*"'") _q="S"; _raw="${_raw#\'}"; _raw="${_raw%\'}" ;;
-            '"'*'"') _q="D"; _raw="${_raw#\"}"; _raw="${_raw%\"}" ;;
-          esac
-          CUR_FULLNAME="$_raw"
-          CUR_NAME_LINE="$LINE_NO"
-          CUR_QUOTE="$_q"
-          ;;
-      esac
-    fi
-  done < "$ALL_YAML"
-  flush_block_meta
-
-  if [ "$BLK_IDX" -le 0 ]; then
-    rm -rf "$WORK"
-    return 0
-  fi
-
-  if [ $((LEGACY_CNT * 2)) -ge "$BLK_IDX" ]; then
-    echo "[reputation] Detected legacy numbered nodes (${LEGACY_CNT}/${BLK_IDX}), skipping ledger until rename-node: false"
-    rm -rf "$WORK"
-    return 0
-  fi
-
-  # Deduplicate SEEN_FILE (if same base_name appears twice, clean=1 wins)
-  SEEN_UNIQ="${WORK}/seen_uniq.tsv"
-  : > "$SEEN_UNIQ"
-  while IFS="$TAB" read -r _sb _sc; do
-    [ -n "$_sb" ] || continue
-    if _prev=$(lookup_tab_val "$SEEN_UNIQ" "$_sb"); then
-      if [ "$_sc" = "1" ] && [ "$_prev" != "1" ]; then
-        : > "${WORK}/su.tmp"
-        while IFS="$TAB" read -r _k _v; do
-          if [ "$_k" = "$_sb" ]; then printf '%s\t1\n' "$_k" >> "${WORK}/su.tmp"; else printf '%s\t%s\n' "$_k" "$_v" >> "${WORK}/su.tmp"; fi
-        done < "$SEEN_UNIQ"
-        mv -f "${WORK}/su.tmp" "$SEEN_UNIQ"
-      fi
-    else
-      printf '%s\t%s\n' "$_sb" "$_sc" >> "$SEEN_UNIQ"
-    fi
-  done < "$SEEN_FILE"
-
-  # Build combined key list (current + previously tracked)
-  KEYS_FILE="${WORK}/keys.txt"
-  : > "$KEYS_FILE"
-  while IFS="$TAB" read -r _sb _sc; do
-    printf '%s\n' "$_sb" >> "$KEYS_FILE"
-  done < "$SEEN_UNIQ"
-  if [ -f "$LEDGER" ]; then
-    while IFS="$TAB" read -r _lb _lrest; do
-      [ -n "$_lb" ] || continue
-      case "$_lb" in \#*|base_name) continue ;; esac
-      if ! lookup_tab_val "$SEEN_UNIQ" "$_lb" >/dev/null; then
-        printf '%s\n' "$_lb" >> "$KEYS_FILE"
-      fi
-    done < "$LEDGER"
-  fi
-
-  # Pass 2: Compute state transitions
-  printf 'base_name\thistory24\tconsec_fail\tconsec_pass\tstatus\tquarantine_until\tlast_seen\n' > "$NEXT_LEDGER"
-  : > "$STATUS_FILE"
-
-  while IFS= read -r _k; do
-    [ -n "$_k" ] || continue
-    if _sc=$(lookup_tab_val "$SEEN_UNIQ" "$_k"); then
-      _present=1
-      _passed="$_sc"
-    else
-      _present=0
-      _passed=0
-    fi
-
-    _hist=""
-    _cf=0
-    _cp=0
-    _st="OK"
-    _qu=0
-    _ls="$NOW_EPOCH"
-
-    if [ -f "$LEDGER" ] && _lrow=$(lookup_tab_val "$LEDGER" "$_k"); then
-      IFS="$TAB" read -r _hist _cf _cp _st _qu _ls <<EOF
-$_lrow
-EOF
-    fi
-
-    if [ "$_present" -eq 1 ]; then
-      _ls="$NOW_EPOCH"
-    else
-      if [ $((NOW_EPOCH - _ls)) -gt "$PRUNE_ABSENT_SEC" ]; then
-        continue
-      fi
-    fi
-
-    _hist=$(trim_window "${_hist}${_passed}")
-    _fails=$(count_zeros "$_hist")
-
-    if [ "$_passed" -eq 1 ]; then
-      _cf=0
-      _cp=$((_cp + 1))
-    else
-      _cp=0
-      _cf=$((_cf + 1))
-    fi
-
-    if [ "$_st" = "BAN" ]; then
-      if [ "$NOW_EPOCH" -lt "$_qu" ]; then
-        if [ "$_passed" -eq 0 ]; then
-          _qu=$((NOW_EPOCH + BAN_SECONDS))
-        fi
-      else
-        if [ "$_passed" -eq 1 ]; then
-          _st="FLAKY"
-          _qu=0
-          _cp=1
-        else
-          _qu=$((NOW_EPOCH + BAN_SECONDS))
-        fi
-      fi
-    else
-      if [ "$_cf" -ge "$BAN_CONSEC_FAILS" ] || { [ "$_fails" -ge "$BAN_WINDOW_FAILS" ] && [ "$_passed" -eq 0 ]; }; then
-        _st="BAN"
-        _qu=$((NOW_EPOCH + BAN_SECONDS))
-      elif [ "$_st" = "FLAKY" ]; then
-        if [ "$_cp" -ge "$REHAB_CONSEC_PASSES" ] && [ "$_fails" -lt "$BAN_WINDOW_FAILS" ]; then
-          _st="OK"
-        fi
-      else
-        if [ "$_fails" -ge "$FLAKY_WINDOW_FAILS" ] && [ "$_passed" -eq 0 ]; then
-          _st="FLAKY"
-        fi
-      fi
-    fi
-
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$_k" "$_hist" "$_cf" "$_cp" "$_st" "$_qu" "$_ls" >> "$NEXT_LEDGER"
-    printf '%s\t%s\n' "$_k" "$_st" >> "$STATUS_FILE"
-  done < "$KEYS_FILE"
-
-  # Pass 3: Safety circuit breaker check (MIN_SAFE_NODES = 4)
-  TOTAL_CLEAN=0
-  KEPT_CLEAN=0
-  while IFS="$TAB" read -r _idx _bn _cl _nl _q _fn; do
-    [ "$_cl" = "1" ] || continue
-    TOTAL_CLEAN=$((TOTAL_CLEAN + 1))
-    _bst="OK"
-    if [ -n "$_bn" ] && _sv=$(lookup_tab_val "$STATUS_FILE" "$_bn"); then
-      _bst="$_sv"
-    fi
-    [ "$_bst" != "BAN" ] && KEPT_CLEAN=$((KEPT_CLEAN + 1))
-  done < "$META_FILE"
-
-  BYPASS_BAN=0
-  if [ "$KEPT_CLEAN" -lt "$MIN_SAFE_NODES" ]; then
-    BYPASS_BAN=1
-    echo "[reputation] WARN: clean nodes after quarantine (${KEPT_CLEAN}) < ${MIN_SAFE_NODES}, bypassing quarantine to keep network alive"
-  fi
-
-  # Pass 4: Rewrite all.yaml atomically
-  cat "$HEADER_FILE" > "$OUT_YAML"
-  C_OK=0
-  C_FLAKY=0
-  C_BANNED=0
-  WRITTEN=0
-
-  while IFS="$TAB" read -r _idx _bn _cl _nl _q _fn; do
-    _bst="OK"
-    if [ -n "$_bn" ] && _sv=$(lookup_tab_val "$STATUS_FILE" "$_bn"); then
-      _bst="$_sv"
-    fi
-
-    if [ "$_bst" = "BAN" ] && [ "$BYPASS_BAN" -eq 0 ]; then
-      C_BANNED=$((C_BANNED + 1))
-      continue
-    fi
-
-    _bfile="${WORK}/blk_${_idx}.yaml"
-    if [ "$_bst" = "FLAKY" ] || { [ "$_bst" = "BAN" ] && [ "$BYPASS_BAN" -eq 1 ]; }; then
-      C_FLAKY=$((C_FLAKY + 1))
-      _tagged=$(add_flaky_tag "$_fn")
-      _qch=""
-      [ "$_q" = "S" ] && _qch="'"
-      [ "$_q" = "D" ] && _qch='"'
-      _ln=0
-      while IFS= read -r _bl || [ -n "$_bl" ]; do
-        _ln=$((_ln + 1))
-        if [ "$_ln" -eq "$_nl" ] && [ "$_fn" != "-" ] && [ -n "$_fn" ]; then
-          _pre="${_bl%%name:*}name: "
-          printf '%s%s%s%s\n' "$_pre" "$_qch" "$_tagged" "$_qch" >> "$OUT_YAML"
-        else
-          printf '%s\n' "$_bl" >> "$OUT_YAML"
-        fi
-      done < "$_bfile"
-    else
-      C_OK=$((C_OK + 1))
-      cat "$_bfile" >> "$OUT_YAML"
-    fi
-    WRITTEN=$((WRITTEN + 1))
-  done < "$META_FILE"
-
-  if [ "$WRITTEN" -gt 0 ]; then
-    mv -f "$OUT_YAML" "$ALL_YAML"
-  fi
-  mv -f "$NEXT_LEDGER" "$LEDGER"
-
-  _bstr="false"
-  [ "$BYPASS_BAN" -eq 1 ] && _bstr="true"
-  echo "[reputation] total=${BLK_IDX} clean=${TOTAL_CLEAN} ok=${C_OK} flaky=${C_FLAKY} banned=${C_BANNED} bypass=${_bstr}"
-  rm -rf "$WORK"
-}
-
-run_reputation_pass || echo "[reputation] WARN: reputation pass skipped, kept original all.yaml"
+run_reputation_awk || echo "[reputation] WARN: reputation pass skipped, kept original all.yaml"
 
 if [ "${REPUTATION_DRY_RUN:-0}" = "1" ]; then
   exit 0
