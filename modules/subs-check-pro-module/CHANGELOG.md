@@ -1,5 +1,8 @@
 # Subs-Check-Pro Module Changelog
 
+## v1.0.8 (2026-12-17)
+- **自动清洗旧版残留的带尾标幽灵账本键**：`notify_mihomo.sh` 读取 `reputation.tsv` 时自动过滤仍携带 `|US招牌` / `|US普通` / `|GM` / `|YT` / `|FLAKY` 尾标的旧版 `v1.0.5` 残留条目（`get_base(k) != k`），彻底根除 `reputation.log` 中 `jailed_all` 被旧幽灵键持续刷长的问题，下轮巡检自动还原清爽真实的关押名单。
+
 ## v1.0.7 (2026-12-16)
 - **优化节点池质量（配合 Mihomo Smart 减少卡顿，零额外流量/零误杀）**：
   - 开启 **`drop-bad-cf-nodes: true`**：测活阶段直接剔除连不通 Cloudflare CDN（`cp.cloudflare.com/generate_204`）的残废节点；

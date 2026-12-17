@@ -136,6 +136,8 @@ run_reputation_awk() {
         nc = split(line, cols, "\t")
         if (nc >= 7) {
           k = cols[1]
+          # Auto-clean corrupted legacy ghost keys that still carry |GM/|YT/|FLAKY/|US招牌/|US普通 suffixes
+          if (k == "" || get_base(k) != k) continue
           if (!(k in old_has)) {
             old_has[k] = 1
             old_order[++old_n] = k

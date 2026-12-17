@@ -1,11 +1,17 @@
 # ==============================================================================
-# Kunlun-Sentinel-Android.yaml (v2.1.6)
-# 日期：2026-12-16
+# Kunlun-Sentinel-Android.yaml (v2.1.7)
+# 日期：2026-12-17
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-Android.yaml（后续迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/MihomoSmart-eBPF.yaml (de81c99)
 # 适配环境：红米 K90 Pro Max（Android 16 Root + BoxProxy App 纯核心 eBPF 模式）
-# 适配核心：liuran001/mihomo (alpha-smart-9a6d2e8-ebpf)
+# 适配核心：liuran001/mihomo (alpha-smart-319c9cd-ebpf)
 # 核心变更摘要：
+#   [v2.1.7 适配核心 319c9cd 修复 Issue #5，放开全局 sticky: false（仅保留 美国AI精选组 sticky: true）]
+#   1. 上游 liuran001/mihomo commit 319c9cd 彻底修复 Issue #5 两大根因：
+#      - 滞后并发拨号不再覆写已生效 pin，根除 sticky: false 3 秒横跳互杀连接风暴；
+#      - Cloudflare/WAF 403/challenge 探测改为 3 节点交叉核验 + 30 分钟站点熔断（site-refusal），且单站降级不拆规则集 pin；
+#   2. BaseSmart 放开恢复 sticky: false（让 团子招牌主用组 / 油管 / 下载 / 各地区智能组恢复慢传输秒切与故障快迁），
+#      仅在 美国AI精选组 保留 sticky: true（保护 Gemini / Claude / ChatGPT 长会话与出口 IP 一致性，无需清 cache.db）。
 #   [v2.1.6 接入 Smart 原生 policy-priority 软降权（配合模块 v1.0.5 信誉账本与小黑屋闭环）]
 #   1. BaseSmart 新增 policy-priority: 'FLAKY:0.5'（源码 smart.go:1086-1188 核验，零转义风险）：
 #      配合 Subs-Check-Pro 回调信誉账本，24 轮失败 >= 2 次或刚出 6h 小黑屋的考察期节点自动带 |FLAKY 标记、
@@ -108,7 +114,7 @@ BaseProvider: &BaseProvider {type: http, interval: 3600, proxy: DIRECT, health-c
 
 BaseFB: &BaseFB {type: fallback, interval: 200, lazy: true, url: 'https://www.google.com/generate_204'}
 
-BaseSmart: &BaseSmart {type: smart, url: 'https://www.google.com/generate_204', uselightgbm: true, collectdata: false, sample-rate: 1, prefer-asn: false, sticky: true, policy-priority: 'FLAKY:0.5', tolerance: 50, max-failed-times: 2, empty-fallback: REJECT}
+BaseSmart: &BaseSmart {type: smart, url: 'https://www.google.com/generate_204', uselightgbm: true, collectdata: false, sample-rate: 1, prefer-asn: false, sticky: false, policy-priority: 'FLAKY:0.5', tolerance: 50, max-failed-times: 2, empty-fallback: REJECT}
 
 FilterHK: &FilterHK '^(?=.*(?i)(港|🇭🇰|HK|Hong|HKG))(?!.*(排除1|排除2|5x)).*$'
 FilterSG: &FilterSG '^(?=.*(?i)(坡|🇸🇬|SG|Sing|SIN|XSP))(?!.*(排除1|排除2|5x)).*$'
@@ -305,7 +311,7 @@ proxy-groups:
 
   - {name: 订阅拉取, type: select, proxies: [直接连接, 默认代理, 一键智能], icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Download.png}
 
-  - {name: 美国AI精选组, <<: *BaseSmart, use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/AiDeer.png}
+  - {name: 美国AI精选组, <<: *BaseSmart, sticky: true, use: [团子美区纯净], filter: *FilterUSAI, icon: https://gh-proxy.org/https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/06jichang/AiDeer.png}
 
   - {name: 手动选择, type: select, include-all: true, empty-fallback: REJECT, filter: *FilterAL, icon: https://gh-proxy.org/https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Server.png}
 
