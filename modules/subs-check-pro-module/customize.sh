@@ -77,6 +77,14 @@ if [ -f "${MODPATH}/config/config.yaml" ]; then
       sed -i -E 's|^([[:space:]]*rename-node:[[:space:]]*)true|\1false|' "${DATA_DIR}/config/config.yaml" 2>/dev/null || true
       ui_print "  [OK] 已将 rename-node 切换为 false（保留机场原名，保 Smart 历史打分不串台）"
     fi
+    if grep -Eq '^[[:space:]]*max-latency:[[:space:]]*0([[:space:]]|#|$)' "${DATA_DIR}/config/config.yaml" 2>/dev/null; then
+      sed -i -E 's|^([[:space:]]*max-latency:[[:space:]]*)0([[:space:]]*#?.*)|\12500\2|' "${DATA_DIR}/config/config.yaml" 2>/dev/null || true
+      ui_print "  [OK] 已将 max-latency 切换为 2500ms（拦截 3 秒以上假活龟速节点，零误杀好节点）"
+    fi
+    if grep -Eq '^[[:space:]]*drop-bad-cf-nodes:[[:space:]]*false([[:space:]]|#|$)' "${DATA_DIR}/config/config.yaml" 2>/dev/null; then
+      sed -i -E 's|^([[:space:]]*drop-bad-cf-nodes:[[:space:]]*)false|\1true|' "${DATA_DIR}/config/config.yaml" 2>/dev/null || true
+      ui_print "  [OK] 已开启 drop-bad-cf-nodes: true（自动剔除连不通 Cloudflare CDN 的残废节点）"
+    fi
     ui_print "  （新版默认模板已另存为 config.yaml.default 供参考）"
   fi
   rm -rf "${MODPATH}/config"

@@ -1,5 +1,11 @@
 # Subs-Check-Pro Module Changelog
 
+## v1.0.7 (2026-12-16)
+- **优化节点池质量（配合 Mihomo Smart 减少卡顿，零额外流量/零误杀）**：
+  - 开启 **`drop-bad-cf-nodes: true`**：测活阶段直接剔除连不通 Cloudflare CDN（`cp.cloudflare.com/generate_204`）的残废节点；
+  - 设置 **`max-latency: 2500`**（2500ms 测活冷握手硬延迟红线）：复用测活请求零额外开销，精准拦截 3 秒以上假活龟速节点，同时给 200ms 黄金线晚高峰冷握手留足余量，避免误杀；
+  - **覆盖升级自动无损迁移**：刷入 `v1.0.7` 时，`customize.sh` 会自动把已有 `/data/local/subs-check-pro/config/config.yaml` 中的 `max-latency: 0` → `2500` 与 `drop-bad-cf-nodes: false` → `true`，无需手动改配置。
+
 ## v1.0.6 (2026-12-16)
 - **Android 原生 `/system/bin/awk` 单次高速引擎（提速 300 倍）**：将 `notify_mihomo.sh` 由多次子进程 fork 的纯 `sh` 查表重写为严格 POSIX `awk` 单次扫描，回调耗时从锁屏 14~80 秒降至 **`< 0.1` 秒**，大幅省电；
 - **升级为「严格阶梯加刑 + 在狱叠加 + 7 天封顶」小黑屋规则**（兼容平滑升级旧版 7 列 `reputation.tsv` 至 8 列）：
