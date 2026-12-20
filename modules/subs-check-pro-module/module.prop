@@ -1,7 +1,7 @@
 id=subs_check_pro
 name=Subs-Check-Pro (Kunlun-Sentinel)
-version=v1.0.8
-versionCode=10008
+version=v1.0.9
+versionCode=10009
 author=Littlekunlun (Core: sinspired/subs-check-pro v3.6.4)
-description=Android 16 Root 系统级守护模块（UID 3003 / GID 3003），开启 CF 坏节点剔除 + 2500ms 测活红线 + 原生 awk <0.1s 阶梯小黑屋引擎（6h->24h->72h、在狱 +6h 封顶 7 天、4节点熔断）+ reputation.log + 1秒热刷新 BoxProxy。
+description=Android 16 Root 系统级守护模块（UID 3003 / GID 3003），默认开启 net-guard 拥塞防护 + CF 坏节点剔除 + 原生 awk v3 防误杀平衡小黑屋（普通3连败/6累败入狱、YT-CN 2连败严判、在狱连稳3轮提前特赦、4节点熔断）+ 1秒热刷新 BoxProxy。
 updateJson=https://gh-proxy.org/https://raw.githubusercontent.com/Littlekunlun/Kunlun-Sentinel/main/modules/subs-check-pro-module/update.json

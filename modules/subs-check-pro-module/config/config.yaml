@@ -13,9 +13,10 @@ speed-concurrent: 4
 media-concurrent: 20
 concurrent: 10
 timeout: 8000
-max-latency: 2500
+max-latency: 0
 success-limit: 0
 ipv6: false
+net-guard: true
 
 # 节点域名与主解析均走国内加密 DoH（不依赖 /etc/resolv.conf，绕过 53 端口劫持）
 nameserver:

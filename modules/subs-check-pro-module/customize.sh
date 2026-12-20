@@ -77,13 +77,24 @@ if [ -f "${MODPATH}/config/config.yaml" ]; then
       sed -i -E 's|^([[:space:]]*rename-node:[[:space:]]*)true|\1false|' "${DATA_DIR}/config/config.yaml" 2>/dev/null || true
       ui_print "  [OK] 已将 rename-node 切换为 false（保留机场原名，保 Smart 历史打分不串台）"
     fi
-    if grep -Eq '^[[:space:]]*max-latency:[[:space:]]*0([[:space:]]|#|$)' "${DATA_DIR}/config/config.yaml" 2>/dev/null; then
-      sed -i -E 's|^([[:space:]]*max-latency:[[:space:]]*)0([[:space:]]*#?.*)|\12500\2|' "${DATA_DIR}/config/config.yaml" 2>/dev/null || true
-      ui_print "  [OK] 已将 max-latency 切换为 2500ms（拦截 3 秒以上假活龟速节点，零误杀好节点）"
+    if grep -Eq '^[[:space:]]*max-latency:[[:space:]]*2500([[:space:]]|#|$)' "${DATA_DIR}/config/config.yaml" 2>/dev/null; then
+      sed -i -E 's|^([[:space:]]*max-latency:[[:space:]]*)2500([[:space:]]*#?.*)|\10\2|' "${DATA_DIR}/config/config.yaml" 2>/dev/null || true
+      ui_print "  [OK] 已将手机端 max-latency 放宽为 0（避免移动网/休眠冷握手抖动误杀好节点）"
     fi
     if grep -Eq '^[[:space:]]*drop-bad-cf-nodes:[[:space:]]*false([[:space:]]|#|$)' "${DATA_DIR}/config/config.yaml" 2>/dev/null; then
       sed -i -E 's|^([[:space:]]*drop-bad-cf-nodes:[[:space:]]*)false|\1true|' "${DATA_DIR}/config/config.yaml" 2>/dev/null || true
       ui_print "  [OK] 已开启 drop-bad-cf-nodes: true（自动剔除连不通 Cloudflare CDN 的残废节点）"
+    fi
+    if grep -Eq '^[[:space:]]*net-guard:[[:space:]]*false([[:space:]]|#|$)' "${DATA_DIR}/config/config.yaml" 2>/dev/null; then
+      sed -i -E 's|^([[:space:]]*net-guard:[[:space:]]*)false|\1true|' "${DATA_DIR}/config/config.yaml" 2>/dev/null || true
+      ui_print "  [OK] 已开启 net-guard: true（网络拥塞自适应降并发与恢复补测）"
+    elif ! grep -Eq '^[[:space:]]*net-guard:' "${DATA_DIR}/config/config.yaml" 2>/dev/null; then
+      printf "\n# 网络拥塞防护（检测到本机网络拥塞时自动降并发并恢复补测，正常时零开销）\nnet-guard: true\n" >> "${DATA_DIR}/config/config.yaml"
+      ui_print "  [OK] 已追加开启 net-guard: true（网络拥塞防护）"
+    fi
+    if grep -Eq '^[[:space:]]*nameserver:[[:space:]]*\[\]([[:space:]]|#|$)' "${DATA_DIR}/config/config.yaml" 2>/dev/null; then
+      sed -i -E 's|^[[:space:]]*nameserver:[[:space:]]*\[\].*|nameserver:\n  - https://223.5.5.5/dns-query\n  - https://1.12.12.12/dns-query|' "${DATA_DIR}/config/config.yaml" 2>/dev/null || true
+      ui_print "  [OK] 已为 nameserver 补回国内加密 DoH（绕过 Android 53 端口劫持）"
     fi
     ui_print "  （新版默认模板已另存为 config.yaml.default 供参考）"
   fi

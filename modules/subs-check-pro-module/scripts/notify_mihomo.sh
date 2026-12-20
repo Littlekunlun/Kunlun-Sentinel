@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 # Subs-Check-Pro 检测完成回调脚本（Android 16 原生 /system/bin/awk 单次高速引擎，< 0.1s）
-# 1) 24 轮信誉账本 + 阶梯小黑屋(6h->24h->72h) + 在狱失败叠加(+6h, 封顶7天) + FLAKY x0.5 + 4节点保底熔断
+# 1) 24 轮防误杀平衡信誉账本（v3）：普通3连败/6累败入狱，明确YT-CN仍2连败严判；阶梯6h->24h->72h + 在狱续败+6h(封顶7天) + 在狱连稳3轮提前特赦为FLAKY + 连稳3轮洗白 + 4节点熔断
 # 2) 记录独立战绩日志 /data/local/subs-check-pro/logs/reputation.log（保留最近 200 行）
 # 3) 1 秒内热刷新本机 Mihomo/BoxProxy 的「团子美区纯净」Provider
 # 由 subs-check-pro (UID 3003 / GID 3003) 自动调用，零 /data/adb 依赖
@@ -114,12 +114,14 @@ run_reputation_awk() {
     }
     BEGIN {
       WINDOW = 24
-      FLAKY_FAILS = 2
-      BAN_CONSEC = 2
-      BAN_WINDOW = 4
+      FLAKY_FAILS = 3
+      BAN_CONSEC = 3
+      BAN_YTCN_CONSEC = 2
+      BAN_WINDOW = 6
       STACK_SEC = 21600
       MAX_BAN = 604800
-      REHAB_PASS = 5
+      PAROLE_PASS = 3
+      REHAB_PASS = 3
       MIN_SAFE = 4
       PRUNE_SEC = 604800
 
@@ -291,6 +293,11 @@ run_reputation_awk() {
               rem = qu - now
               if (rem >= 259200 && sk < 3) sk = 3
               else if (rem >= 86400 && sk < 2) sk = 2
+            } else if (cp >= PAROLE_PASS) {
+              # Early parole: 3 consecutive clean hours in jail -> release to FLAKY probation
+              st = "FLAKY"
+              qu = 0
+              cp = 1
             }
           } else {
             if (passed) {
@@ -303,7 +310,7 @@ run_reputation_awk() {
             }
           }
         } else {
-          if (cf >= BAN_CONSEC || (fails >= BAN_WINDOW && !passed)) {
+          if (cf >= BAN_CONSEC || (ytcn && cf >= BAN_YTCN_CONSEC) || (fails >= BAN_WINDOW && !passed)) {
             sk++
             st = "BAN"
             qu = now + strike_dur(sk)
