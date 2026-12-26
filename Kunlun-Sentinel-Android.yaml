@@ -1,11 +1,17 @@
 # ==============================================================================
-# Kunlun-Sentinel-Android.yaml (v2.2.1)
-# 日期：2026-12-25
+# Kunlun-Sentinel-Android.yaml (v2.2.2)
+# 日期：2026-12-26
 # 仓库统一文件名：Kunlun-Sentinel/Kunlun-Sentinel-Android.yaml（后续迭代直接覆盖本文件）
 # 历史基线保留：Kunlun-Sentinel/MihomoSmart-eBPF.yaml (de81c99)
-# 适配环境：红米 K90 Pro Max（Android 16 Root + BoxProxy App 纯核心 eBPF 模式）
-# 适配核心：liuran001/mihomo (alpha-smart-4174f46-ebpf / v1.19.35-baka.1)
+# 适配环境：红米 K90 Pro Max / OnePlus Pad 3（Android 16 Root + BoxProxy App 纯核心 eBPF 模式）
+# 适配核心：liuran001/mihomo (alpha-smart-ad60cfd-ebpf) + BoxProxy (含 26.12.25+ 严格校验版)
 # 核心变更摘要：
+#   [v2.2.2 适配新版 BoxProxy 26.12.25+ 严格 eBPF 监听器校验]
+#   1. 将 listeners.ebpf-in 从旧版 mode: local 迁移至新版声明式 local.enable: true（并移除与 local.enable 互斥的 mode 字段，
+#      同步在注释态 shared 块内补齐 # enable: true，恢复热点代理时只需取消 shared 块注释即可自动进入 hybrid）；
+#      解决新版 BoxProxy（boxctl 26.12.25+）关闭配置覆写时报 "source must provide an enabled eBPF listener"，
+#      以及 sing_ebpf/config.go:436 报 "mode cannot be combined with local.enable or shared.enable" 的双重约束，
+#      新旧版 BoxProxy 与 liuran001/mihomo 100% 兼容。
 #   [v2.2.1 规则逻辑闭环精修（新闻媒体单 IP 收敛 + ChatGPT QUIC 补齐 + 订阅直连 DNS 自举）]
 #   1. SelectUS 首位调整为 美国稳态单IP（原 美国智能），使 新闻媒体 同样收敛至 T1 满分单 IP 出口，
 #      杜绝 美国智能 混入 FLAKY 考察节点与超级节点造成的出口分裂；
@@ -175,8 +181,7 @@ listeners:
 
   - name: ebpf-in
     type: ebpf
-    mode: local
-    # mode: hybrid  # 恢复手机热点设备走代理时：改回 hybrid 并取消下方 shared 块注释
+    # 恢复手机热点设备走代理时：取消下方 shared 块注释即可（local.enable + shared.enable 会自动启用 hybrid，不可再与 mode 同时写）
     network: [tcp, udp]
     udp-timeout: 300
     tc-priority: 1
@@ -186,6 +191,7 @@ listeners:
       - MetaCN
 
     local:
+      enable: true
       data-plane: cgroup
       dns-mode: hijack
       ipv6: true
@@ -194,6 +200,7 @@ listeners:
       exclude-uid: [3003]
 
     # shared:
+    #   enable: true
     #   data-plane: packet_rewrite
     #   dns-mode: hijack
     #   interface: [wlan2]
